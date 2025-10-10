@@ -16,6 +16,12 @@ app.use(morgan('dev'));
 app.get('/', (req, res) => {
   res.send('Smart Recruiting Platform API');
 });
+app.get('/api/students', (req, res) => {
+  res.send('Smart Recruiting Platform API');
+});
+app.get('*', (req, res) => {
+  res.send('Sorry, Smart Recruiting Platform API');
+});
 
 // MongoDB connection
 mongoose.connect(process.env.MONGO_URI, {

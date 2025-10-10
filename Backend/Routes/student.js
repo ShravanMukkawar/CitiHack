@@ -1,0 +1,55 @@
+const express = require('express');
+const router = express.Router();
+const studentController = require('../Controller/studentController');
+
+// Create or update student profile (with resume upload)
+router.post('/', studentController.uploadResume, studentController.createOrUpdateStudent);
+
+// Get all students
+router.get('/', async (req, res) => {
+  try {
+    const students = await require('../Models/student').find();
+    res.json(students);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Get student by id
+router.get('/:id', async (req, res) => {
+  try {
+    const student = await require('../Models/student').findById(req.params.id);
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+    res.json(student);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Update student by id
+router.put('/:id', studentController.uploadResume, async (req, res) => {
+  try {
+    const student = await require('../Models/student').findByIdAndUpdate(
+      req.params.id,
+      { ...req.body, resumeFile: req.file ? req.file.path : undefined },
+      { new: true }
+    );
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+    res.json(student);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// Delete student by id
+router.delete('/:id', async (req, res) => {
+  try {
+    const student = await require('../Models/student').findByIdAndDelete(req.params.id);
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+    res.json({ message: 'Student deleted' });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+module.exports = router;
