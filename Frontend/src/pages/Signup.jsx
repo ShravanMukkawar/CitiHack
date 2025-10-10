@@ -56,6 +56,22 @@ export default function Signup() {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password)
       await saveUserRole(cred.user.uid, role)
+      // Create student entry in MongoDB if role is student
+      if (role === 'student') {
+        await fetch('http://localhost:8000/api/students', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            firebaseUid: cred.user.uid,
+            email: cred.user.email,
+            name: '', // Optionally add name field to form
+            university: '', // Optionally add university field to form
+            resumeSkills: [],
+            resumeInterests: [],
+            githubData: {}
+          })
+        });
+      }
       navigate('/')
     } catch (err) {
       console.error('Signup error:', err)

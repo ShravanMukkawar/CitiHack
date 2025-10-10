@@ -5,8 +5,8 @@ const studentSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   name: { type: String },
   cgpa: { type: Number },
-  verified: { type: Boolean, default: false },
   university: { type: String },
+  verified: { type: Boolean, default: false },
   resumeSkills: [String], // Array of skills from resume
   resumeInterests: [String], // Array of interests from resume
   githubData: { type: Object }, // Store GitHub data as JSON

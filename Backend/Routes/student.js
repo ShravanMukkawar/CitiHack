@@ -16,9 +16,11 @@ router.get('/', async (req, res) => {
 });
 
 // Get student by id
+// Get student by firebaseUid
 router.get('/:id', async (req, res) => {
   try {
-    const student = await require('../Models/student').findById(req.params.id);
+    console.log(req.params.id)
+    const student = await require('../Models/student').findOne({ firebaseUid: req.params.id });
     if (!student) return res.status(404).json({ error: 'Student not found' });
     res.json(student);
   } catch (err) {
@@ -27,10 +29,11 @@ router.get('/:id', async (req, res) => {
 });
 
 // Update student by id
+// Update student by firebaseUid
 router.put('/:id', studentController.uploadResume, async (req, res) => {
   try {
-    const student = await require('../Models/student').findByIdAndUpdate(
-      req.params.id,
+    const student = await require('../Models/student').findOneAndUpdate(
+      { firebaseUid: req.params.id },
       { ...req.body, resumeFile: req.file ? req.file.path : undefined },
       { new: true }
     );

@@ -7,43 +7,6 @@ import { useNavigate } from 'react-router-dom';
 // Dummy Data
 const MOCK_JOBS = [
   {
-    id: 1,
-    title: "Software Development Engineer",
-    department: "Engineering",
-    location: "Bangalore, India",
-    type: "Full-time",
-    salary: "₹8-12 LPA",
-    experience: "0-2 years",
-    openings: 5,
-    applicants: 24,
-    status: "active",
-    postedDate: "2025-01-15",
-    description: "We are looking for a talented software engineer to join our team.",
-    mandatorySkills: ["JavaScript", "React", "Node.js"],
-    importantSkills: ["TypeScript", "AWS", "Docker"],
-    niceToHaveSkills: ["GraphQL", "Kubernetes", "CI/CD"]
-  },
-  {
-    id: 2,
-    title: "Data Analyst",
-    department: "Analytics",
-    location: "Mumbai, India",
-    type: "Full-time",
-    salary: "₹6-10 LPA",
-    experience: "0-1 years",
-    openings: 3,
-    applicants: 18,
-    status: "active",
-    postedDate: "2025-01-10",
-    description: "Join our data team to extract insights from complex datasets.",
-    mandatorySkills: ["Python", "SQL", "Excel"],
-    importantSkills: ["Tableau", "Power BI", "Statistics"],
-    niceToHaveSkills: ["Machine Learning", "R", "Spark"]
-  },
-  {
-    id: 3,
-    title: "Frontend Developer",
-    department: "Engineering",
     location: "Pune, India",
     type: "Full-time",
     salary: "₹5-8 LPA",
@@ -369,7 +332,12 @@ const DashboardOverview = () => {
 
 // Job Management Component
 const JobManagement = () => {
-  const [jobs, setJobs] = useState(MOCK_JOBS);
+  const [jobs, setJobs] = useState([]);
+  useEffect(() => {
+    fetch('http://localhost:5000/recruiter')
+      .then(res => res.json())
+      .then(data => setJobs(data.jobs || []));
+  }, []);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [showJobForm, setShowJobForm] = useState(false);

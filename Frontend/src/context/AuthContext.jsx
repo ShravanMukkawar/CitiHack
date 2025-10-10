@@ -21,9 +21,15 @@ export function AuthProvider({ children }) {
       setUser(firebaseUser)
       // Fetch role from Firestore at users/{uid}
       const ref = doc(db, 'users', firebaseUser.uid)
-      const snap = await getDoc(ref)
-      const data = snap.exists() ? snap.data() : null
-      setRole(data?.role ?? null)
+      let snap = await getDoc(ref)
+      let data = snap.exists() ? snap.data() : null
+      if (!data?.role) {
+        // If no role, set to student by default
+        await setDoc(ref, { role: 'student' }, { merge: true })
+        snap = await getDoc(ref)
+        data = snap.exists() ? snap.data() : null
+      }
+      setRole(data?.role ?? 'student')
       setLoading(false)
     })
     return () => unsub()

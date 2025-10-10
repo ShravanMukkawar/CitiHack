@@ -3,80 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-
-// Dummy Data
-const DUMMY_STUDENTS = [
-  { id: 1, name: 'Rahul Sharma', branch: 'CSE', year: 2025, email: 'rahul@uni.edu', cgpa: 8.5, status: 'verified', applied: 5, shortlisted: 3, placementStatus: 'Placed', company: 'Google' },
-  { id: 2, name: 'Priya Patel', branch: 'ECE', year: 2025, email: 'priya@uni.edu', cgpa: 8.8, status: 'verified', applied: 4, shortlisted: 2, placementStatus: 'In Process', company: null },
-  { id: 3, name: 'Amit Kumar', branch: 'MECH', year: 2024, email: 'amit@uni.edu', cgpa: 7.9, status: 'verified', applied: 6, shortlisted: 1, placementStatus: 'Not Placed', company: null },
-  { id: 4, name: 'Sneha Reddy', branch: 'CSE', year: 2025, email: 'sneha@uni.edu', cgpa: 9.1, status: 'verified', applied: 7, shortlisted: 5, placementStatus: 'Placed', company: 'Microsoft' },
-  { id: 5, name: 'Vikram Singh', branch: 'IT', year: 2024, email: 'vikram@uni.edu', cgpa: 8.2, status: 'pending', applied: 3, shortlisted: 1, placementStatus: 'In Process', company: null },
-];
-
-const mockStudents = [
-  {
-    id: 1,
-    name: "Rahul Sharma",
-    branch: "Computer Science",
-    year: 2025,
-    email: "rahul.sharma@university.edu",
-    status: "pending",
-    gpa: 8.5,
-    skills: ["React", "Node.js", "Python", "SQL"],
-    projects: ["E-commerce Platform", "Chat Application"],
-    resume: "https://example.com/resume1.pdf",
-    certifications: ["AWS Certified", "Google Cloud Professional"],
-    phone: "+91 98765 43210"
-  },
-  {
-    id: 2,
-    name: "Priya Patel",
-    branch: "Electronics",
-    year: 2024,
-    email: "priya.patel@university.edu",
-    status: "pending",
-    gpa: 9.2,
-    skills: ["Embedded Systems", "IoT", "C++", "Arduino"],
-    projects: ["Smart Home Automation", "Health Monitor Device"],
-    resume: "https://example.com/resume2.pdf",
-    certifications: ["Cisco Certified", "IoT Specialization"],
-    phone: "+91 98765 43211"
-  },
-  {
-    id: 3,
-    name: "Amit Kumar",
-    branch: "Mechanical",
-    year: 2025,
-    email: "amit.kumar@university.edu",
-    status: "verified",
-    gpa: 7.8,
-    skills: ["CAD", "ANSYS", "SolidWorks", "3D Modeling"],
-    projects: ["Engine Design", "Thermal Analysis System"],
-    resume: "https://example.com/resume3.pdf",
-    certifications: ["AutoCAD Certified"],
-    phone: "+91 98765 43212"
-  }
-];
-
 const mockJobs = [
-  {
-    id: 1,
-    title: "Software Development Engineer",
-    company: "Tech Innovations Pvt Ltd",
-    postedOn: "2025-10-01",
-    status: "pending",
-    description: "We are looking for a talented software engineer to join our team. The ideal candidate will have strong problem-solving skills and experience with modern web technologies.",
-    mandatorySkills: ["JavaScript", "React", "Node.js"],
-    importantSkills: ["TypeScript", "AWS", "Docker"],
-    niceToHaveSkills: ["GraphQL", "Kubernetes", "CI/CD"],
-    location: "Bangalore, India",
-    salary: "₹8-12 LPA",
-    experience: "0-2 years",
-    type: "Full-time",
-    openings: 5,
-    eligibilityBranch: ["CSE", "IT"],
-    eligibilityYear: [2024, 2025] 
-  },
   {
     id: 2,
     title: "Data Analyst",
@@ -654,7 +581,12 @@ const JobDetailModal = ({ job, jobs, setJobs, onClose, onApprove, onReject}) => 
 
 // Student Verification Component
 const StudentVerification = () => {
-  const [students, setStudents] = useState(mockStudents);
+  const [students, setStudents] = useState([]);
+  useEffect(() => {
+    fetch('http://localhost:5000/tpo')
+      .then(res => res.json())
+      .then(data => setStudents(data.students || []));
+  }, []);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterBranch, setFilterBranch] = useState("all");
   const [filterYear, setFilterYear] = useState("all");
@@ -1114,7 +1046,7 @@ const AnalyticsDashboard = () => {
 
 // Student Placement Progress Component
 const StudentProgress = () => {
-  const [students] = useState(DUMMY_STUDENTS);
+  // const [students] = useState(DUMMY_STUDENTS); // Remove this line, use fetched students instead
   const [filterBranch, setFilterBranch] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');

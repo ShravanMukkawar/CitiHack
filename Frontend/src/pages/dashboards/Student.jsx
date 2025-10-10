@@ -1,81 +1,9 @@
 import { Award, BarChart3, Bell, Briefcase, Calendar, CheckCircle, ChevronDown, Clock, Code, DollarSign, Download, Eye, FileSearch, FileText, GraduationCap, LayoutDashboard, LogOut, Mail, MapPin, Menu, Search, Target, TrendingUp, User, Users, X, XCircle, BookOpen, Star, Building, UserCheck, Send, Plus, Edit, Trash2 } from 'lucide-react';
+import StudentProfile from './StudentProfile';
 import React, { useState, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-
-// Dummy Data
-const MOCK_JOBS = [
-  {
-    id: 1,
-    title: "Software Development Engineer",
-    company: "Tech Innovations Pvt Ltd",
-    postedOn: "2025-01-15",
-    description: "We are looking for a talented software engineer to join our team. The ideal candidate will have strong problem-solving skills and experience with modern web technologies.",
-    mandatorySkills: ["JavaScript", "React", "Node.js"],
-    importantSkills: ["TypeScript", "AWS", "Docker"],
-    niceToHaveSkills: ["GraphQL", "Kubernetes", "CI/CD"],
-    location: "Bangalore, India",
-    salary: "₹8-12 LPA",
-    experience: "0-2 years",
-    type: "Full-time",
-    openings: 5,
-    eligibilityBranch: ["CSE", "IT"],
-    eligibilityYear: [2024, 2025],
-    status: "active"
-  },
-  {
-    id: 2,
-    title: "Data Analyst",
-    company: "Analytics Corp",
-    postedOn: "2025-01-10",
-    description: "Join our data team to extract insights from complex datasets and drive business decisions.",
-    mandatorySkills: ["Python", "SQL", "Excel"],
-    importantSkills: ["Tableau", "Power BI", "Statistics"],
-    niceToHaveSkills: ["Machine Learning", "R", "Spark"],
-    location: "Mumbai, India",
-    salary: "₹6-10 LPA",
-    experience: "0-1 years",
-    type: "Full-time",
-    openings: 3,
-    eligibilityBranch: ["ECE"],
-    eligibilityYear: [2024, 2025],
-    status: "active"
-  },
-  {
-    id: 3,
-    title: "Frontend Developer",
-    company: "Digital Solutions Inc",
-    postedOn: "2025-01-05",
-    description: "Create beautiful and responsive user interfaces for our web applications.",
-    mandatorySkills: ["HTML", "CSS", "JavaScript"],
-    importantSkills: ["React", "Tailwind CSS", "Git"],
-    niceToHaveSkills: ["Next.js", "TypeScript", "Figma"],
-    location: "Pune, India",
-    salary: "₹5-8 LPA",
-    experience: "0-2 years",
-    type: "Full-time",
-    openings: 2,
-    eligibilityBranch: ["CSE", "IT"],
-    eligibilityYear: [2024, 2025],
-    status: "active"
-  }
-];
-
-const MOCK_APPLICATIONS = [
-  { id: 1, jobId: 1, position: "Software Development Engineer", company: "Tech Innovations Pvt Ltd", status: "Under Review", appliedDate: "2025-01-16", interviewDate: null },
-  { id: 2, jobId: 2, position: "Data Analyst", company: "Analytics Corp", status: "Interview Scheduled", appliedDate: "2025-01-12", interviewDate: "2025-01-25" },
-  { id: 3, jobId: 3, position: "Frontend Developer", company: "Digital Solutions Inc", status: "Rejected", appliedDate: "2025-01-08", interviewDate: null }
-];
-
-const APPLICATION_TREND = [
-  { month: 'Jan', applications: 8 },
-  { month: 'Feb', applications: 12 },
-  { month: 'Mar', applications: 15 },
-  { month: 'Apr', applications: 18 },
-  { month: 'May', applications: 22 },
-  { month: 'Jun', applications: 25 },
-];
 
 // Badge Component
 const Badge = ({ children, variant = "default" }) => {
@@ -193,13 +121,11 @@ const HeaderBar = ({ collapsed, onLogout }) => {
         <div className="flex items-center gap-4 flex-1">
           <h1 className="text-2xl font-bold text-gray-800">Student Dashboard</h1>
         </div>
-        
         <div className="flex items-center gap-4">
           <button className="p-2 hover:bg-gray-100 rounded-lg relative">
             <Bell size={20} className="text-gray-600" />
             <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
           </button>
-          
           <div className="relative">
             <button 
               onClick={() => setShowProfileMenu(!showProfileMenu)}
@@ -210,10 +136,9 @@ const HeaderBar = ({ collapsed, onLogout }) => {
               </div>
               <ChevronDown size={16} className="text-gray-600" />
             </button>
-            
             {showProfileMenu && (
               <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-2">
-                <button className="w-full px-4 py-2 text-left hover:bg-gray-100 flex items-center gap-2">
+                <button className="w-full px-4 py-2 text-left hover:bg-gray-100 flex items-center gap-2" onClick={() => { setCurrentRoute('/profile'); setShowProfileMenu(false); }}>
                   <User size={16} />
                   <span>Profile</span>
                 </button>
@@ -234,79 +159,28 @@ const HeaderBar = ({ collapsed, onLogout }) => {
 };
 
 // Dashboard Overview Component
-const DashboardOverview = () => {
-  const stats = [
-    { label: 'Total Applications', value: '12', change: '+3 this week', icon: FileText, color: 'blue' },
-    { label: 'Interviews Scheduled', value: '3', change: '+1 this week', icon: Calendar, color: 'green' },
-    { label: 'Pending Reviews', value: '5', change: '-2 this week', icon: Clock, color: 'yellow' },
-    { label: 'Job Offers', value: '2', change: '+1 this week', icon: Award, color: 'purple' },
-  ];
-
+const DashboardOverview = ({ applications = [] }) => {
+  // DashboardOverview now only shows dynamic data from props (applications)
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <div key={idx} className="bg-white rounded-xl shadow-md p-6 border border-gray-100">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-gray-600 text-sm mb-1">{stat.label}</p>
-                  <h3 className="text-3xl font-bold text-gray-800">{stat.value}</h3>
-                  <p className="text-green-600 text-sm mt-2 flex items-center gap-1">
-                    <TrendingUp size={14} />
-                    {stat.change}
-                  </p>
-                </div>
-                <div className={`p-3 bg-${stat.color}-100 rounded-lg`}>
-                  <Icon size={24} className={`text-${stat.color}-600`} />
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-md p-6">
           <h3 className="text-lg font-semibold mb-4">Recent Applications</h3>
           <div className="space-y-3">
-            {MOCK_APPLICATIONS.slice(0, 3).map((app, idx) => (
-              <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                <Briefcase size={16} className="text-gray-400" />
-                <div className="flex-1">
-                  <span className="text-sm text-gray-700 font-medium">{app.position}</span>
-                  <p className="text-xs text-gray-500">{app.company}</p>
+            {applications && applications.length > 0 ? (
+              applications.slice(0, 3).map((app, idx) => (
+                <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                  <Briefcase size={16} className="text-gray-400" />
+                  <div className="flex-1">
+                    <span className="text-sm text-gray-700 font-medium">{app.position}</span>
+                    <p className="text-xs text-gray-500">{app.company}</p>
+                  </div>
+                  <Badge variant={app.status?.toLowerCase() || 'default'}>{app.status}</Badge>
                 </div>
-                <Badge variant={app.status.toLowerCase()}>{app.status}</Badge>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <h3 className="text-lg font-semibold mb-4">Upcoming Interviews</h3>
-          <div className="space-y-3">
-            <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Calendar size={16} className="text-blue-600" />
-                <div>
-                  <span className="text-sm text-gray-700 font-medium">Data Analyst Interview</span>
-                  <p className="text-xs text-gray-500">Analytics Corp - Jan 25, 2025</p>
-                </div>
-              </div>
-              <Clock size={16} className="text-blue-600" />
-            </div>
-            <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Calendar size={16} className="text-green-600" />
-                <div>
-                  <span className="text-sm text-gray-700 font-medium">Software Engineer Interview</span>
-                  <p className="text-xs text-gray-500">Tech Innovations - Jan 28, 2025</p>
-                </div>
-              </div>
-              <Clock size={16} className="text-green-600" />
-            </div>
+              ))
+            ) : (
+              <div className="text-gray-400 text-sm">No recent applications found.</div>
+            )}
           </div>
         </div>
       </div>
@@ -316,27 +190,35 @@ const DashboardOverview = () => {
 
 // Job Search Component
 const JobSearch = () => {
-  const [jobs, setJobs] = useState(MOCK_JOBS);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterLocation, setFilterLocation] = useState("all");
-  const [filterType, setFilterType] = useState("all");
-  const [selectedJob, setSelectedJob] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [toast, setToast] = useState(null);
 
-  const locations = [...new Set(jobs.map(j => j.location))];
-  const types = [...new Set(jobs.map(j => j.type))];
+  useEffect(() => {
+    fetch('http://localhost:8000/api/students')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data.jobs) && data.jobs.length > 0) {
+          setJobs(data.jobs);
+        } else {
+          setJobs([]);
+        }
+      })
+      .catch(() => {
+        setJobs([]);
+      });
+  }, []);
 
-  const filteredJobs = jobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         job.company.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesLocation = filterLocation === "all" || job.location === filterLocation;
-    const matchesType = filterType === "all" || job.type === filterType;
-    return matchesSearch && matchesLocation && matchesType;
-  });
+  // Filter jobs by search term
+  const filteredJobs = jobs.filter(
+    job =>
+      job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      job.company.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
+  // Dummy apply handler
   const handleApply = (jobId) => {
-    setToast({ message: "Application submitted successfully!", type: "success" });
-    // In real app, this would make an API call
+    setToast({ message: 'Applied successfully!', type: 'success' });
   };
 
   return (
@@ -348,9 +230,11 @@ const JobSearch = () => {
         </div>
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Job Search</h2>
-          <p className="text-gray-600">Find and apply to job opportunities</p>
+          <p className="text-gray-600">Find and apply to jobs that match your skills</p>
         </div>
       </div>
+      {/* Toast */}
+      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
 
       {/* Filters */}
       <div className="bg-white rounded-xl border shadow-sm p-4">
@@ -365,102 +249,73 @@ const JobSearch = () => {
               className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
-          <div className="flex gap-3">
-            <select
-              value={filterLocation}
-              onChange={(e) => setFilterLocation(e.target.value)}
-              className="px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Locations</option>
-              {locations.map(location => (
-                <option key={location} value={location}>{location}</option>
-              ))}
-            </select>
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className="px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            >
-              <option value="all">All Types</option>
-              {types.map(type => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
-          </div>
         </div>
       </div>
 
       {/* Job Cards */}
       <div className="space-y-4">
-        {filteredJobs.map((job) => (
-          <div key={job.id} className="bg-white rounded-xl border shadow-sm p-6 hover:shadow-md transition-shadow">
-            <div className="flex justify-between items-start mb-4">
-              <div className="flex-1">
-                <h3 className="text-xl font-bold text-gray-900 mb-2">{job.title}</h3>
-                <p className="text-gray-600 flex items-center gap-2 mb-2">
-                  <Building size={16} />
-                  {job.company}
-                </p>
-                <div className="flex items-center gap-4 text-sm text-gray-500">
-                  <div className="flex items-center gap-1">
-                    <MapPin size={14} />
-                    {job.location}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <DollarSign size={14} />
-                    {job.salary}
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Clock size={14} />
-                    {job.experience}
+        {filteredJobs.length > 0 ? (
+          filteredJobs.map((job) => (
+            <div key={job.id} className="bg-white rounded-xl border shadow-sm p-6 hover:shadow-md transition-shadow">
+              <div className="flex justify-between items-start mb-4">
+                <div className="flex-1">
+                  <h3 className="text-xl font-bold text-gray-900 mb-2">{job.title}</h3>
+                  <p className="text-gray-600 flex items-center gap-2 mb-2">
+                    <Building size={16} />
+                    {job.company}
+                  </p>
+                  <div className="flex items-center gap-4 text-sm text-gray-500">
+                    <div className="flex items-center gap-1">
+                      <MapPin size={14} />
+                      {job.location}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <DollarSign size={14} />
+                      {job.salary}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <Clock size={14} />
+                      {job.experience}
+                    </div>
                   </div>
                 </div>
+                <Badge variant="active">Active</Badge>
               </div>
-              <Badge variant="active">Active</Badge>
-            </div>
-
-            <p className="text-gray-700 mb-4">{job.description}</p>
-
-            <div className="mb-4">
-              <p className="text-sm text-gray-500 mb-2 font-semibold">Required Skills:</p>
-              <div className="flex flex-wrap gap-2">
-                {job.mandatorySkills.map((skill, idx) => (
-                  <Badge key={idx} variant="default">{skill}</Badge>
-                ))}
+              <p className="text-gray-700 mb-4">{job.description}</p>
+              <div className="mb-4">
+                <p className="text-sm text-gray-500 mb-2 font-semibold">Required Skills:</p>
+                <div className="flex flex-wrap gap-2">
+                  {job.mandatorySkills.map((skill, idx) => (
+                    <Badge key={idx} variant="default">{skill}</Badge>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <div className="text-sm text-gray-500">
+                  Posted: {new Date(job.postedOn).toLocaleDateString()}
+                </div>
+                <button
+                  onClick={() => handleApply(job.id)}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
+                >
+                  <Send size={16} />
+                  Apply Now
+                </button>
               </div>
             </div>
-
-            <div className="flex items-center justify-between">
-              <div className="text-sm text-gray-500">
-                Posted: {new Date(job.postedOn).toLocaleDateString()}
-              </div>
-              <button
-                onClick={() => handleApply(job.id)}
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
-              >
-                <Send size={16} />
-                Apply Now
-              </button>
-            </div>
-          </div>
-        ))}
-
-        {filteredJobs.length === 0 && (
+          ))
+        ) : (
           <div className="text-center py-12 text-gray-500">
             No jobs found matching your criteria
           </div>
         )}
       </div>
-
-      {/* Toast */}
-      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
     </div>
   );
 };
 
 // Applications Component
-const Applications = () => {
-  const [applications, setApplications] = useState(MOCK_APPLICATIONS);
+const Applications = ({ applications = [] }) => {
   const [filterStatus, setFilterStatus] = useState("all");
 
   const filteredApplications = applications.filter(app => 
@@ -548,8 +403,7 @@ const Applications = () => {
       </div>
     </div>
   );
-};
-
+}
 // Profile Component
 const Profile = () => {
   const [profile, setProfile] = useState({
@@ -702,31 +556,35 @@ const Profile = () => {
 
 // Analytics Component
 const Analytics = () => {
+  // Fallback analytics data if backend is missing
+  const fallbackStats = [
+    { label: 'Total Applications', value: '0', color: 'gray' },
+    { label: 'Interview Rate', value: '0%', color: 'gray' },
+    { label: 'Success Rate', value: '0%', color: 'gray' },
+    { label: 'Avg Response Time', value: '-' , color: 'gray' },
+  ];
+  const fallbackTrend = [
+    { month: 'Jan', applications: 0 },
+    { month: 'Feb', applications: 0 },
+    { month: 'Mar', applications: 0 },
+    { month: 'Apr', applications: 0 },
+    { month: 'May', applications: 0 },
+    { month: 'Jun', applications: 0 },
+  ];
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Total Applications</p>
-          <h3 className="text-3xl font-bold text-gray-800">12</h3>
-        </div>
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Interview Rate</p>
-          <h3 className="text-3xl font-bold text-green-600">25%</h3>
-        </div>
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Success Rate</p>
-          <h3 className="text-3xl font-bold text-blue-600">16.7%</h3>
-        </div>
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Avg Response Time</p>
-          <h3 className="text-3xl font-bold text-purple-600">3.2 days</h3>
-        </div>
+        {fallbackStats.map((stat, idx) => (
+          <div key={idx} className="bg-white rounded-xl shadow-md p-6">
+            <p className="text-gray-600 text-sm mb-1">{stat.label}</p>
+            <h3 className={`text-3xl font-bold text-${stat.color}-800`}>{stat.value}</h3>
+          </div>
+        ))}
       </div>
-
       <div className="bg-white rounded-xl shadow-md p-6">
         <h3 className="text-lg font-semibold mb-4">Application Trend Over Time</h3>
         <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={APPLICATION_TREND}>
+          <LineChart data={fallbackTrend}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="month" />
             <YAxis />
@@ -755,22 +613,31 @@ const Student = () => {
     }
   };
 
+  const [applications, setApplications] = useState([]);
+  useEffect(() => {
+  // Fetch applications from backend
+  fetch('http://localhost:8000/api/students/applications')
+      .then(res => res.json())
+      .then(data => setApplications(data.applications || []))
+      .catch(() => setApplications([]));
+  }, []);
+
   const renderContent = () => {
     switch (currentRoute) {
       case '/dashboard':
-        return <DashboardOverview />;
+        return <DashboardOverview applications={applications} />;
       case '/jobs':
         return <JobSearch />;
       case '/applications':
-        return <Applications />;
+        return <Applications applications={applications} />;
       case '/profile':
-        return <Profile />;
+        return <StudentProfile />;
       case '/analytics':
         return <Analytics />;
       default:
-        return <DashboardOverview />;
+        return <DashboardOverview applications={applications} />;
     }
-  };
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -781,8 +648,7 @@ const Student = () => {
         setCurrentRoute={setCurrentRoute}
         onLogout={handleLogout}
       />
-      <HeaderBar collapsed={collapsed} onLogout={handleLogout} />
-      
+      <HeaderBar collapsed={collapsed} onLogout={handleLogout} setCurrentRoute={setCurrentRoute} />
       <main className={`${collapsed ? 'ml-20' : 'ml-64'} transition-all duration-300 pt-20 p-6`}>
         <div className="max-w-7xl mx-auto">
           {renderContent()}

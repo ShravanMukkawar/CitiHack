@@ -22,7 +22,10 @@ export default function Login() {
     setLoading(true)
     try {
       const provider = new GoogleAuthProvider()
-      await signInWithPopup(auth, provider)
+      const result = await signInWithPopup(auth, provider)
+      // Ensure role is set to student if missing
+      const { user } = result
+      // Firestore update handled in AuthProvider, so just navigate
       navigate('/')
     } catch (err) {
       console.error('Google sign-in error:', err)

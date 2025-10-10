@@ -6,6 +6,7 @@ const recruiterSchema = new mongoose.Schema({
   name: { type: String },
   company: { type: String },
   jobPosts: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Job' }],
+  verified: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now }
 });
 
