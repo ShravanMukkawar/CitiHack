@@ -4,137 +4,23 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip as RechartsToolt
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
-// Dummy Data
-const MOCK_JOBS = [
-  {
-    location: "Pune, India",
-    type: "Full-time",
-    salary: "₹5-8 LPA",
-    experience: "0-2 years",
-    openings: 2,
-    applicants: 12,
-    status: "closed",
-    postedDate: "2025-01-05",
-    description: "Create beautiful and responsive user interfaces for our web applications.",
-    mandatorySkills: ["HTML", "CSS", "JavaScript"],
-    importantSkills: ["React", "Tailwind CSS", "Git"],
-    niceToHaveSkills: ["Next.js", "TypeScript", "Figma"]
-  }
-];
+// Import our modular components
+import JobApplicationsList from '../../components/Applications/JobApplicationsList';
+import JobApplicationsView from '../../components/Jobs/JobApplicationsView';
+import Badge from '../../components/shared/Badge';
+import Toast from '../../components/shared/Toast';
 
-const MOCK_APPLICATIONS = [
-  {
-    id: 1,
-    name: "Rahul Sharma",
-    email: "rahul.sharma@university.edu",
-    phone: "+91 98765 43210",
-    university: "IIT Delhi",
-    branch: "Computer Science",
-    year: 2025,
-    cgpa: 8.5,
-    jobId: 1,
-    position: "Software Development Engineer",
-    status: "Under Review",
-    appliedDate: "2025-01-16",
-    interviewDate: null,
-    skills: ["React", "Node.js", "Python", "SQL"],
-    resume: "https://example.com/resume1.pdf"
-  },
-  {
-    id: 2,
-    name: "Priya Patel",
-    email: "priya.patel@university.edu",
-    phone: "+91 98765 43211",
-    university: "IIT Bombay",
-    branch: "Electronics",
-    year: 2024,
-    cgpa: 9.2,
-    jobId: 2,
-    position: "Data Analyst",
-    status: "Interview Scheduled",
-    appliedDate: "2025-01-12",
-    interviewDate: "2025-01-25",
-    skills: ["Python", "SQL", "Tableau", "Statistics"],
-    resume: "https://example.com/resume2.pdf"
-  },
-  {
-    id: 3,
-    name: "Amit Kumar",
-    email: "amit.kumar@university.edu",
-    phone: "+91 98765 43212",
-    university: "IIT Kanpur",
-    branch: "Mechanical",
-    year: 2025,
-    cgpa: 7.8,
-    jobId: 3,
-    position: "Frontend Developer",
-    status: "Rejected",
-    appliedDate: "2025-01-08",
-    interviewDate: null,
-    skills: ["HTML", "CSS", "JavaScript", "React"],
-    resume: "https://example.com/resume3.pdf"
-  }
-];
+// All data now fetched from the database
 
-const APPLICATION_TREND = [
-  { month: 'Jan', applications: 45 },
-  { month: 'Feb', applications: 52 },
-  { month: 'Mar', applications: 38 },
-  { month: 'Apr', applications: 61 },
-  { month: 'May', applications: 48 },
-  { month: 'Jun', applications: 55 },
-];
-
-const DEPARTMENT_STATS = [
-  { department: 'Engineering', applications: 120, hired: 8 },
-  { department: 'Analytics', applications: 45, hired: 3 },
-  { department: 'Design', applications: 32, hired: 2 },
-  { department: 'Marketing', applications: 28, hired: 1 },
-];
-
-// Badge Component
-const Badge = ({ children, variant = "default" }) => {
-  const variants = {
-    default: "bg-gray-100 text-gray-800",
-    pending: "bg-yellow-100 text-yellow-800",
-    "under review": "bg-blue-100 text-blue-800",
-    "interview scheduled": "bg-green-100 text-green-800",
-    approved: "bg-green-100 text-green-800",
-    rejected: "bg-red-100 text-red-800",
-    active: "bg-green-100 text-green-800",
-    closed: "bg-gray-100 text-gray-800"
-  };
-
-  return (
-    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${variants[variant.toLowerCase()] || variants.default}`}>
-      {children}
-    </span>
-  );
-};
-
-// Toast Notification
-const Toast = ({ message, type = "success", onClose }) => {
-  React.useEffect(() => {
-    const timer = setTimeout(onClose, 3000);
-    return () => clearTimeout(timer);
-  }, [onClose]);
-
-  const bgColor = type === "success" ? "bg-green-500" : "bg-red-500";
-
-  return (
-    <div className={`fixed bottom-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 animate-slide-up z-50`}>
-      {type === "success" ? <CheckCircle size={20} /> : <XCircle size={20} />}
-      <span>{message}</span>
-    </div>
-  );
-};
+// Badge and Toast components are now imported from shared components
 
 // Sidebar Component
 const Sidebar = ({ collapsed, setCollapsed, currentRoute, setCurrentRoute, onLogout }) => {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard Overview', icon: LayoutDashboard, route: '/dashboard' },
     { id: 'jobs', label: 'Job Management', icon: Briefcase, route: '/jobs' },
-    { id: 'applications', label: 'Applications', icon: FileText, route: '/applications' },
+    { id: 'applications', label: 'All Applications', icon: FileText, route: '/applications' },
+    { id: 'job-applications', label: 'Job Applications', icon: Users, route: '/job-applications' },
     { id: 'candidates', label: 'Candidate Pool', icon: Users, route: '/candidates' },
     { id: 'analytics', label: 'Recruitment Analytics', icon: BarChart3, route: '/analytics' },
   ];
@@ -200,14 +86,19 @@ const Sidebar = ({ collapsed, setCollapsed, currentRoute, setCurrentRoute, onLog
 };
 
 // Header Component
-const HeaderBar = ({ collapsed, onLogout }) => {
+const HeaderBar = ({ collapsed, onLogout, recruiterData }) => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   return (
     <header className={`${collapsed ? 'ml-20' : 'ml-64'} transition-all duration-300 bg-white shadow-md fixed top-0 right-0 left-0 z-30`}>
       <div className="flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-4 flex-1">
-          <h1 className="text-2xl font-bold text-gray-800">Company Dashboard</h1>
+          <h1 className="text-2xl font-bold text-gray-800">
+            {recruiterData?.company || 'Company Dashboard'}
+          </h1>
+          {recruiterData?.company && (
+            <Badge variant="default" className="text-xs">Recruiter</Badge>
+          )}
         </div>
         
         <div className="flex items-center gap-4">
@@ -222,7 +113,11 @@ const HeaderBar = ({ collapsed, onLogout }) => {
               className="flex items-center gap-2 p-2 hover:bg-gray-100 rounded-lg"
             >
               <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-semibold">
-                C
+                {recruiterData?.company?.charAt(0) || 'C'}
+              </div>
+              <div className="hidden md:block text-left">
+                <p className="text-sm font-medium text-gray-900">{recruiterData?.name || 'Recruiter'}</p>
+                <p className="text-xs text-gray-500">{recruiterData?.company || 'Company'}</p>
               </div>
               <ChevronDown size={16} className="text-gray-600" />
             </button>
@@ -250,13 +145,83 @@ const HeaderBar = ({ collapsed, onLogout }) => {
 };
 
 // Dashboard Overview Component
-const DashboardOverview = () => {
-  const stats = [
-    { label: 'Active Job Postings', value: '8', change: '+2 this week', icon: Briefcase, color: 'blue' },
-    { label: 'Total Applications', value: '156', change: '+23 this week', icon: FileText, color: 'green' },
-    { label: 'Pending Reviews', value: '23', change: '-5 this week', icon: Clock, color: 'yellow' },
-    { label: 'Successful Hires', value: '12', change: '+3 this week', icon: UserCheck, color: 'purple' },
-  ];
+const DashboardOverview = ({ recruiterData }) => {
+  const [stats, setStats] = useState([
+    { label: 'Active Job Postings', value: '0', change: 'Loading...', icon: Briefcase, color: 'blue' },
+    { label: 'Total Applications', value: '0', change: 'Loading...', icon: FileText, color: 'green' },
+    { label: 'Pending Reviews', value: '0', change: 'Loading...', icon: Clock, color: 'yellow' },
+    { label: 'Interviews Scheduled', value: '0', change: 'Loading...', icon: UserCheck, color: 'purple' },
+  ]);
+  const [recentApplications, setRecentApplications] = useState([]);
+  const [upcomingInterviews, setUpcomingInterviews] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (recruiterData?._id) {
+      fetchDashboardData();
+    }
+  }, [recruiterData]);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+
+      // Fetch recruiter's jobs
+      const jobsResponse = await fetch(`http://localhost:8000/api/jobs/recruiter/${recruiterData._id}`);
+      const jobsData = await jobsResponse.json();
+
+      // Count active jobs (verified and not pending)
+      const activeJobs = jobsData.filter(job => job.verified && !job.pendingApproval).length;
+
+      // Fetch all applications for this recruiter's jobs
+      const allApplicationsPromises = jobsData.map(job => 
+        fetch(`http://localhost:8000/api/applications/job/${job._id}`)
+          .then(res => res.json())
+          .catch(() => [])
+      );
+
+      const allApplicationsArrays = await Promise.all(allApplicationsPromises);
+      const allApplications = allApplicationsArrays.flat();
+
+      // Calculate stats
+      const totalApplications = allApplications.length;
+      const pendingReviews = allApplications.filter(app => ['applied', 'reviewed'].includes(app.status)).length;
+      const interviewsScheduled = allApplications.filter(app => ['interviewed', 'shortlisted'].includes(app.status)).length;
+
+      // Update stats
+      setStats([
+        { label: 'Active Job Postings', value: activeJobs.toString(), change: `${jobsData.length} total`, icon: Briefcase, color: 'blue' },
+        { label: 'Total Applications', value: totalApplications.toString(), change: 'All time', icon: FileText, color: 'green' },
+        { label: 'Pending Reviews', value: pendingReviews.toString(), change: 'Need attention', icon: Clock, color: 'yellow' },
+        { label: 'Interviews Scheduled', value: interviewsScheduled.toString(), change: 'In progress', icon: UserCheck, color: 'purple' },
+      ]);
+
+      // Set recent applications (last 5)
+      const sortedApplications = allApplications
+        .sort((a, b) => new Date(b.appliedAt) - new Date(a.appliedAt))
+        .slice(0, 5);
+      setRecentApplications(sortedApplications);
+
+      // Set upcoming interviews
+      const interviews = allApplications.filter(app => 
+        ['shortlisted', 'interviewed'].includes(app.status)
+      ).slice(0, 5);
+      setUpcomingInterviews(interviews);
+
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -269,8 +234,7 @@ const DashboardOverview = () => {
                 <div>
                   <p className="text-gray-600 text-sm mb-1">{stat.label}</p>
                   <h3 className="text-3xl font-bold text-gray-800">{stat.value}</h3>
-                  <p className="text-green-600 text-sm mt-2 flex items-center gap-1">
-                    <TrendingUp size={14} />
+                  <p className="text-gray-500 text-sm mt-2">
                     {stat.change}
                   </p>
                 </div>
@@ -287,42 +251,52 @@ const DashboardOverview = () => {
         <div className="bg-white rounded-xl shadow-md p-6">
           <h3 className="text-lg font-semibold mb-4">Recent Applications</h3>
           <div className="space-y-3">
-            {MOCK_APPLICATIONS.slice(0, 3).map((app, idx) => (
-              <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
-                <User size={16} className="text-gray-400" />
-                <div className="flex-1">
-                  <span className="text-sm text-gray-700 font-medium">{app.name}</span>
-                  <p className="text-xs text-gray-500">{app.position}</p>
+            {recentApplications.length > 0 ? (
+              recentApplications.map((app, idx) => (
+                <div key={idx} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
+                  <User size={16} className="text-gray-400" />
+                  <div className="flex-1">
+                    <span className="text-sm text-gray-700 font-medium">{app.student?.name || 'Unknown'}</span>
+                    <p className="text-xs text-gray-500">{app.job?.title || 'Unknown Position'}</p>
+                  </div>
+                  <Badge variant={app.status?.toLowerCase() || 'default'}>{app.status || 'Unknown'}</Badge>
                 </div>
-                <Badge variant={app.status.toLowerCase()}>{app.status}</Badge>
+              ))
+            ) : (
+              <div className="text-center py-4 text-gray-500">
+                <FileText className="mx-auto h-8 w-8 text-gray-300 mb-2" />
+                <p className="text-sm">No applications yet</p>
               </div>
-            ))}
+            )}
           </div>
         </div>
 
         <div className="bg-white rounded-xl shadow-md p-6">
-          <h3 className="text-lg font-semibold mb-4">Upcoming Interviews</h3>
+          <h3 className="text-lg font-semibold mb-4">Candidates in Process</h3>
           <div className="space-y-3">
-            <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Calendar size={16} className="text-blue-600" />
-                <div>
-                  <span className="text-sm text-gray-700 font-medium">Priya Patel - Data Analyst</span>
-                  <p className="text-xs text-gray-500">Jan 25, 2025 at 2:00 PM</p>
+            {upcomingInterviews.length > 0 ? (
+              upcomingInterviews.map((app, idx) => (
+                <div key={idx} className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Calendar size={16} className="text-blue-600" />
+                    <div>
+                      <span className="text-sm text-gray-700 font-medium">
+                        {app.student?.name || 'Unknown'} - {app.job?.title || 'Unknown Position'}
+                      </span>
+                      <p className="text-xs text-gray-500">
+                        Status: {app.status} - Applied {new Date(app.appliedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant={app.status?.toLowerCase() || 'default'}>{app.status}</Badge>
                 </div>
+              ))
+            ) : (
+              <div className="text-center py-4 text-gray-500">
+                <Calendar className="mx-auto h-8 w-8 text-gray-300 mb-2" />
+                <p className="text-sm">No candidates in process</p>
               </div>
-              <Clock size={16} className="text-blue-600" />
-            </div>
-            <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
-              <div className="flex items-center gap-3">
-                <Calendar size={16} className="text-green-600" />
-                <div>
-                  <span className="text-sm text-gray-700 font-medium">Rahul Sharma - Software Engineer</span>
-                  <p className="text-xs text-gray-500">Jan 28, 2025 at 10:00 AM</p>
-                </div>
-              </div>
-              <Clock size={16} className="text-green-600" />
-            </div>
+            )}
           </div>
         </div>
       </div>
@@ -331,30 +305,42 @@ const DashboardOverview = () => {
 };
 
 // Job Management Component
-const JobManagement = () => {
+const JobManagement = ({ recruiterData }) => {
   const [jobs, setJobs] = useState([]);
-  useEffect(() => {
-    // Load recruiter and their posted jobs by firebase UID
-    let mounted = true;
-    (async () => {
-      try {
-        if (!user || !user.uid) return;
-        const res = await fetch(`http://localhost:8000/api/recruiters/uid/${user.uid}`);
-        if (!res.ok) return;
-        const r = await res.json();
-        if (!mounted) return;
-        setJobs(r.jobPosts || []);
-      } catch (err) {
-        console.error('Failed to load recruiter jobs', err);
-      }
-    })();
-    return () => { mounted = false };
-  }, []);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [showJobForm, setShowJobForm] = useState(false);
+  const [editingJob, setEditingJob] = useState(null); // Job being edited
+  const [isEditMode, setIsEditMode] = useState(false); // Whether form is in edit mode
   const [toast, setToast] = useState(null);
   const { user } = useAuth();
+
+  useEffect(() => {
+    if (recruiterData?._id) {
+      fetchRecruiterJobs();
+    }
+  }, [recruiterData]);
+
+  const fetchRecruiterJobs = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`http://localhost:8000/api/jobs/recruiter/${recruiterData._id}`);
+      const data = await response.json();
+      
+      if (response.ok) {
+        setJobs(data);
+      } else {
+        console.error('Failed to fetch jobs:', data.error);
+        setJobs([]);
+      }
+    } catch (error) {
+      console.error('Error fetching jobs:', error);
+      setJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Job form state
   const [jobTitle, setJobTitle] = useState('');
@@ -362,35 +348,120 @@ const JobManagement = () => {
   const [jobLocation, setJobLocation] = useState('');
   const [jobSalary, setJobSalary] = useState('');
   const [jobEmploymentType, setJobEmploymentType] = useState('Full-time');
-  const [jobBranch, setJobBranch] = useState('');
+  const [jobBranch, setJobBranch] = useState(''); // Legacy field for backward compatibility
+  const [jobEligibleBranches, setJobEligibleBranches] = useState([]); // New multiple branch selection
   const [jobTargetUniversity, setJobTargetUniversity] = useState('');
   const [jobSkills, setJobSkills] = useState(''); // comma separated
   const [submitting, setSubmitting] = useState(false);
   const [jobFile, setJobFile] = useState(null);
 
+  // Common branch options
+  const branchOptions = [
+    'Computer Science Engineering (CSE)',
+    'Information Technology (IT)',
+    'Electronics and Communication Engineering',
+    'Electrical Engineering',
+    'Mechanical Engineering',
+    'Civil Engineering (CIVIL)',
+    'Chemical Engineering (CHEM)',
+    'Aerospace Engineering (AERO)',
+    'Biotechnology (BT)',
+    'Industrial Engineering (IE)',
+    'All Branches'
+  ];
+
   const filteredJobs = jobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         job.department.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = filterStatus === "all" || job.status === filterStatus;
+    const matchesSearch = job.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         job.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         job.location?.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    // Map job status based on verification and pending flags
+    let jobStatus = 'pending';
+    if (job.verified) {
+      jobStatus = 'active';
+    } else if (job.rejectionReason) {
+      jobStatus = 'rejected';
+    } else if (job.pendingApproval) {
+      jobStatus = 'pending';
+    }
+    
+    const matchesStatus = filterStatus === "all" || jobStatus === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
   const handleCreateJob = () => {
+    clearJobForm();
     setShowJobForm(true);
   };
 
-  const handleDeleteJob = (jobId) => {
-    setJobs(jobs.filter(job => job.id !== jobId));
-    setToast({ message: "Job posting deleted successfully!", type: "success" });
+  const handleEditJob = (job) => {
+    setEditingJob(job);
+    setIsEditMode(true);
+    
+    // Populate form with existing job data
+    setJobTitle(job.title || '');
+    setJobDescription(job.description || '');
+    setJobLocation(job.location || '');
+    setJobSalary(job.salaryRange || '');
+    setJobEmploymentType(job.employmentType || 'Full-time');
+    setJobBranch(job.branch || ''); // Legacy field
+    setJobEligibleBranches(job.eligibleBranches || []);
+    setJobTargetUniversity(job.targetUniversity || '');
+    setJobSkills((job.skillsRequired || []).join(', '));
+    setJobFile(null); // Reset file selection
+    
+    setShowJobForm(true);
+  };
+
+  const clearJobForm = () => {
+    setJobTitle('');
+    setJobDescription('');
+    setJobLocation('');
+    setJobSalary('');
+    setJobEmploymentType('Full-time');
+    setJobBranch('');
+    setJobEligibleBranches([]);
+    setJobTargetUniversity('');
+    setJobSkills('');
+    setJobFile(null);
+    setEditingJob(null);
+    setIsEditMode(false);
+  };
+
+  const handleDeleteJob = async (job) => {
+    if (!confirm('Are you sure you want to delete this job posting? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`http://localhost:8000/api/jobs/${job._id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          recruiterId: recruiterData._id
+        })
+      });
+
+      if (response.ok) {
+        // Refresh jobs from server
+        await fetchRecruiterJobs();
+        setToast({ message: "Job posting deleted successfully!", type: "success" });
+      } else {
+        const data = await response.json();
+        setToast({ message: data.error || "Failed to delete job posting", type: "error" });
+      }
+    } catch (error) {
+      console.error('Error deleting job:', error);
+      setToast({ message: "Error deleting job posting", type: "error" });
+    }
   };
 
   const handleToggleStatus = (jobId) => {
-    setJobs(jobs.map(job => 
-      job.id === jobId 
-        ? { ...job, status: job.status === 'active' ? 'closed' : 'active' }
-        : job
-    ));
-    setToast({ message: "Job status updated successfully!", type: "success" });
+    // This is a placeholder - in a real app, you'd implement job status toggle functionality
+    // For now, just show a message that this would be implemented
+    setToast({ message: "Job status toggle would be implemented here!", type: "info" });
   };
 
   return (
@@ -420,8 +491,11 @@ const JobManagement = () => {
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-40 p-4">
           <div className="bg-white rounded-xl max-w-2xl w-full p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-semibold">Post a New Job</h3>
-              <button onClick={() => setShowJobForm(false)} className="text-gray-500 hover:text-gray-700">Close</button>
+              <h3 className="text-lg font-semibold">{isEditMode ? 'Edit Job Post' : 'Post a New Job'}</h3>
+              <button onClick={() => {
+                setShowJobForm(false);
+                clearJobForm();
+              }} className="text-gray-500 hover:text-gray-700">Close</button>
             </div>
 
             <div className="space-y-3">
@@ -433,15 +507,40 @@ const JobManagement = () => {
                 <label className="block text-sm text-gray-600">Description</label>
                 <textarea value={jobDescription} onChange={e => setJobDescription(e.target.value)} className="w-full mt-1 p-2 border rounded" rows={4} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm text-gray-600">Branch (eligibility)</label>
-                  <input value={jobBranch} onChange={e => setJobBranch(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="e.g. Computer Science" />
+              <div>
+                <label className="block text-sm text-gray-600 mb-2">Eligible Branches</label>
+                <div className="border rounded p-3 max-h-48 overflow-y-auto bg-gray-50">
+                  {branchOptions.map((branch) => (
+                    <label key={branch} className="flex items-center mb-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={jobEligibleBranches.includes(branch)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            if (branch === 'All Branches') {
+                              setJobEligibleBranches(['All Branches']);
+                            } else {
+                              const newBranches = jobEligibleBranches.filter(b => b !== 'All Branches');
+                              setJobEligibleBranches([...newBranches, branch]);
+                            }
+                          } else {
+                            setJobEligibleBranches(jobEligibleBranches.filter(b => b !== branch));
+                          }
+                        }}
+                        className="mr-2"
+                      />
+                      <span className="text-sm text-gray-700">{branch}</span>
+                    </label>
+                  ))}
                 </div>
-                <div>
-                  <label className="block text-sm text-gray-600">Target University (optional)</label>
-                  <input value={jobTargetUniversity} onChange={e => setJobTargetUniversity(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="e.g. IIT Bombay" />
-                </div>
+                {jobEligibleBranches.length === 0 && (
+                  <p className="text-xs text-red-500 mt-1">Please select at least one branch</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-600">Target University (optional)</label>
+                <input value={jobTargetUniversity} onChange={e => setJobTargetUniversity(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="e.g. IIT Bombay" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -479,8 +578,9 @@ const JobManagement = () => {
               <div className="flex gap-3 pt-4">
                 <button
                   onClick={async () => {
-                    // Submit new job (multipart)
+                    // Submit job (create or update)
                     if (!jobTitle) { setToast({ message: 'Title is required', type: 'error' }); return; }
+                    if (jobEligibleBranches.length === 0) { setToast({ message: 'Please select at least one eligible branch', type: 'error' }); return; }
                     setSubmitting(true);
                     try {
                       // find recruiter by firebase uid
@@ -500,24 +600,40 @@ const JobManagement = () => {
                       formData.append('location', jobLocation);
                       formData.append('salaryRange', jobSalary);
                       formData.append('employmentType', jobEmploymentType);
-                      formData.append('branch', jobBranch);
+                      formData.append('branch', jobBranch); // Legacy field for backward compatibility
+                      formData.append('eligibleBranches', JSON.stringify(jobEligibleBranches));
                       formData.append('targetUniversity', jobTargetUniversity);
                       formData.append('skillsRequired', JSON.stringify(jobSkills ? jobSkills.split(',').map(s => s.trim()).filter(Boolean) : []));
                       if (jobFile) formData.append('jobDescriptionFile', jobFile, jobFile.name);
 
-                      const res = await fetch('http://localhost:8000/api/jobs', {
-                        method: 'POST',
-                        body: formData
-                      });
-                      if (!res.ok) throw new Error('Failed to create job');
-                      const data = await res.json();
-                      // append returned job to local state
-                      setJobs(prev => [ ...(prev || []), data.job ]);
+                      let res;
+                      if (isEditMode && editingJob) {
+                        // Update existing job
+                        res = await fetch(`http://localhost:8000/api/jobs/${editingJob._id}`, {
+                          method: 'PUT',
+                          body: formData
+                        });
+                        if (!res.ok) throw new Error('Failed to update job');
+                        // Refresh all jobs from server to get updated data
+                        await fetchRecruiterJobs();
+                        setToast({ message: 'Job updated successfully and pending re-approval', type: 'success' });
+                      } else {
+                        // Create new job
+                        res = await fetch('http://localhost:8000/api/jobs', {
+                          method: 'POST',
+                          body: formData
+                        });
+                        if (!res.ok) throw new Error('Failed to create job');
+                        // Refresh all jobs from server to get the new job
+                        await fetchRecruiterJobs();
+                        setToast({ message: 'Job posted and pending university approval', type: 'success' });
+                      }
+                      
                       setShowJobForm(false);
-                      setToast({ message: 'Job posted and pending university approval', type: 'success' });
+                      clearJobForm();
                     } catch (err) {
-                      console.error('post job error', err);
-                      setToast({ message: 'Error posting job', type: 'error' });
+                      console.error('job submission error', err);
+                      setToast({ message: `Error ${isEditMode ? 'updating' : 'posting'} job`, type: 'error' });
                     } finally {
                       setSubmitting(false);
                     }
@@ -525,9 +641,12 @@ const JobManagement = () => {
                   className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
                   disabled={submitting}
                 >
-                  {submitting ? 'Posting...' : 'Post Job & Request Approval'}
+                  {submitting ? (isEditMode ? 'Updating...' : 'Posting...') : (isEditMode ? 'Update Job & Request Re-approval' : 'Post Job & Request Approval')}
                 </button>
-                <button onClick={() => setShowJobForm(false)} className="bg-gray-200 px-4 py-2 rounded">Cancel</button>
+                <button onClick={() => {
+                  setShowJobForm(false);
+                  clearJobForm();
+                }} className="bg-gray-200 px-4 py-2 rounded">Cancel</button>
               </div>
             </div>
           </div>
@@ -587,7 +706,7 @@ const JobManagement = () => {
                   </div>
                 </div>
                 <p className="text-gray-700 mb-3">{job.description}</p>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2 mb-3">
                   {(job.mandatorySkills || job.skillsRequired || []).slice(0, 3).map((skill, idx) => (
                     <Badge key={idx}>{skill}</Badge>
                   ))}
@@ -595,6 +714,19 @@ const JobManagement = () => {
                     <span className="text-xs text-gray-500">+{(job.mandatorySkills || job.skillsRequired).length - 3} more</span>
                   )}
                 </div>
+                {(job.eligibleBranches && job.eligibleBranches.length > 0) && (
+                  <div className="mb-3">
+                    <p className="text-xs text-gray-500 mb-1">Eligible Branches:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {job.eligibleBranches.slice(0, 2).map((branch, idx) => (
+                        <Badge key={idx} variant="secondary">{branch}</Badge>
+                      ))}
+                      {job.eligibleBranches.length > 2 && (
+                        <span className="text-xs text-gray-500">+{job.eligibleBranches.length - 2} more</span>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
               <div className="flex flex-col items-end gap-2">
                 {/* derive status from backend fields */}
@@ -603,13 +735,20 @@ const JobManagement = () => {
                 </Badge>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => handleToggleStatus(job.id)}
-                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                    onClick={() => handleEditJob(job)}
+                    className="text-green-600 hover:text-green-800 text-sm font-medium flex items-center gap-1"
                   >
-                    {job.status === 'active' ? 'Close' : 'Reopen'}
+                    <Edit size={14} />
+                    Edit
                   </button>
                   <button
-                    onClick={() => handleDeleteJob(job.id)}
+                    onClick={() => handleToggleStatus(job._id)}
+                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                  >
+                    {job.verified ? 'Close' : 'Reopen'}
+                  </button>
+                  <button
+                    onClick={() => handleDeleteJob(job)}
                     className="text-red-600 hover:text-red-800 text-sm font-medium"
                   >
                     Delete
@@ -654,21 +793,74 @@ const JobManagement = () => {
 };
 
 // Applications Component
-const Applications = () => {
-  const [applications, setApplications] = useState(MOCK_APPLICATIONS);
+const Applications = ({ recruiterData }) => {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState("all");
   const [selectedApplication, setSelectedApplication] = useState(null);
 
+  useEffect(() => {
+    if (recruiterData?._id) {
+      fetchAllApplications();
+    }
+  }, [recruiterData]);
+
+  const fetchAllApplications = async () => {
+    try {
+      setLoading(true);
+
+      // First fetch all jobs by this recruiter
+      const jobsResponse = await fetch(`http://localhost:8000/api/jobs/recruiter/${recruiterData._id}`);
+      const jobsData = await jobsResponse.json();
+
+      // Then fetch applications for all these jobs
+      const allApplicationsPromises = jobsData.map(job => 
+        fetch(`http://localhost:8000/api/applications/job/${job._id}`)
+          .then(res => res.json())
+          .catch(() => [])
+      );
+
+      const allApplicationsArrays = await Promise.all(allApplicationsPromises);
+      const allApplications = allApplicationsArrays.flat();
+
+      setApplications(allApplications);
+    } catch (error) {
+      console.error('Error fetching applications:', error);
+      setApplications([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const filteredApplications = applications.filter(app => 
-    filterStatus === "all" || app.status.toLowerCase() === filterStatus.toLowerCase()
+    filterStatus === "all" || app.status?.toLowerCase() === filterStatus.toLowerCase()
   );
 
-  const statuses = ['all', 'under review', 'interview scheduled', 'approved', 'rejected'];
+  const statuses = ['all', 'applied', 'reviewed', 'shortlisted', 'interviewed', 'accepted', 'rejected'];
 
-  const handleStatusChange = (appId, newStatus) => {
-    setApplications(applications.map(app => 
-      app.id === appId ? { ...app, status: newStatus } : app
-    ));
+  const handleStatusChange = async (appId, newStatus) => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/applications/${appId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status: newStatus,
+          recruiterId: recruiterData._id
+        })
+      });
+
+      if (response.ok) {
+        setApplications(applications.map(app => 
+          app._id === appId ? { ...app, status: newStatus } : app
+        ));
+      } else {
+        console.error('Failed to update application status');
+      }
+    } catch (error) {
+      console.error('Error updating application status:', error);
+    }
   };
 
   return (
@@ -701,74 +893,83 @@ const Applications = () => {
         </div>
       </div>
 
-      {/* Applications Table */}
-      <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">University</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">CGPA</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applied Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredApplications.map((app) => (
-                <tr key={app.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                        <User size={20} className="text-purple-600" />
-                      </div>
-                      <div className="ml-3">
-                        <div className="font-medium text-gray-900">{app.name}</div>
-                        <div className="text-sm text-gray-500">{app.email}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.position}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.university}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.cgpa}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">{new Date(app.appliedDate).toLocaleDateString()}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <Badge variant={app.status.toLowerCase()}>
-                      {app.status}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => setSelectedApplication(app)}
-                        className="text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium transition-colors"
-                      >
-                        <Eye size={16} />
-                        View
-                      </button>
-                      {app.status === 'Under Review' && (
-                        <button
-                          onClick={() => handleStatusChange(app.id, 'Interview Scheduled')}
-                          className="text-green-600 hover:text-green-800 text-sm font-medium"
-                        >
-                          Schedule Interview
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {loading ? (
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
         </div>
-        {filteredApplications.length === 0 && (
-          <div className="text-center py-12 text-gray-500">
-            No applications found
+      ) : (
+        /* Applications Table */
+        <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Candidate</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">University</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">CGPA</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applied Date</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredApplications.length > 0 ? (
+                  filteredApplications.map((app) => (
+                    <tr key={app._id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                            <User size={20} className="text-purple-600" />
+                          </div>
+                          <div className="ml-3">
+                            <div className="font-medium text-gray-900">{app.student?.name || 'Unknown'}</div>
+                            <div className="text-sm text-gray-500">{app.student?.email || 'No email'}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.job?.title || 'Unknown Position'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.student?.university || 'Unknown'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.student?.cgpa || 'N/A'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-gray-700">{new Date(app.appliedAt).toLocaleDateString()}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <Badge variant={app.status?.toLowerCase() || 'default'}>
+                          {app.status || 'Unknown'}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setSelectedApplication(app)}
+                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium transition-colors"
+                          >
+                            <Eye size={16} />
+                            View
+                          </button>
+                          {app.status === 'applied' && (
+                            <button
+                              onClick={() => handleStatusChange(app._id, 'reviewed')}
+                              className="text-green-600 hover:text-green-800 text-sm font-medium"
+                            >
+                              Review
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="text-center py-12 text-gray-500">
+                      No applications found
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Application Detail Modal */}
       {selectedApplication && (
@@ -785,35 +986,35 @@ const Applications = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <p className="text-sm text-gray-500">Full Name</p>
-                  <p className="font-semibold text-gray-900">{selectedApplication.name}</p>
+                  <p className="font-semibold text-gray-900">{selectedApplication.student?.name || 'N/A'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Email</p>
                   <p className="font-semibold text-gray-900 flex items-center gap-2">
                     <Mail size={16} className="text-gray-400" />
-                    {selectedApplication.email}
+                    {selectedApplication.student?.email || 'N/A'}
                   </p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Phone</p>
                   <p className="font-semibold text-gray-900 flex items-center gap-2">
                     <Phone size={16} className="text-gray-400" />
-                    {selectedApplication.phone}
+                    {selectedApplication.student?.phone || 'N/A'}
                   </p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">University</p>
-                  <p className="font-semibold text-gray-900">{selectedApplication.university}</p>
+                  <p className="font-semibold text-gray-900">{selectedApplication.student?.university || 'N/A'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">Branch</p>
-                  <p className="font-semibold text-gray-900">{selectedApplication.branch}</p>
+                  <p className="font-semibold text-gray-900">{selectedApplication.student?.branch || 'N/A'}</p>
                 </div>
                 <div>
                   <p className="text-sm text-gray-500">CGPA</p>
                   <p className="font-semibold text-gray-900 flex items-center gap-2">
                     <Award size={16} className="text-yellow-500" />
-                    {selectedApplication.cgpa} / 10
+                    {selectedApplication.student?.cgpa || 'N/A'} / 10
                   </p>
                 </div>
               </div>
@@ -824,9 +1025,13 @@ const Applications = () => {
                   Skills
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {selectedApplication.skills.map((skill, idx) => (
-                    <Badge key={idx}>{skill}</Badge>
-                  ))}
+                  {selectedApplication.student?.resumeSkills && selectedApplication.student.resumeSkills.length > 0 ? (
+                    selectedApplication.student.resumeSkills.map((skill, idx) => (
+                      <Badge key={idx}>{skill}</Badge>
+                    ))
+                  ) : (
+                    <span className="text-gray-500 text-sm">No skills listed</span>
+                  )}
                 </div>
               </div>
 
@@ -835,27 +1040,31 @@ const Applications = () => {
                   <FileText size={16} />
                   Resume
                 </p>
-                <a
-                  href={selectedApplication.resume}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800"
-                >
-                  <Download size={16} />
-                  Download Resume
-                </a>
+                {selectedApplication.student?.resumeFile ? (
+                  <a
+                    href={`http://localhost:8000/uploads/resumes/${selectedApplication.student.resumeFile}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800"
+                  >
+                    <Download size={16} />
+                    Download Resume
+                  </a>
+                ) : (
+                  <span className="text-gray-500 text-sm">No resume uploaded</span>
+                )}
               </div>
 
               <div className="flex gap-3 pt-4 border-t">
                 <button
-                  onClick={() => handleStatusChange(selectedApplication.id, 'Interview Scheduled')}
+                  onClick={() => handleStatusChange(selectedApplication._id, 'interviewed')}
                   className="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
                 >
                   <Calendar size={20} />
                   Schedule Interview
                 </button>
                 <button
-                  onClick={() => handleStatusChange(selectedApplication.id, 'Rejected')}
+                  onClick={() => handleStatusChange(selectedApplication._id, 'rejected')}
                   className="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
                 >
                   <XCircle size={20} />
@@ -871,19 +1080,123 @@ const Applications = () => {
 };
 
 // Candidate Pool Component
-const CandidatePool = () => {
-  const [candidates, setCandidates] = useState(MOCK_APPLICATIONS);
+const CandidatePool = ({ recruiterData }) => {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterBranch, setFilterBranch] = useState("all");
+  const [error, setError] = useState(null);
 
-  const branches = [...new Set(candidates.map(c => c.branch))];
+  useEffect(() => {
+    if (recruiterData?._id) {
+      fetchApplications();
+    }
+  }, [recruiterData]);
 
-  const filteredCandidates = candidates.filter(candidate => {
-    const matchesSearch = candidate.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         candidate.university.toLowerCase().includes(searchTerm.toLowerCase());
+  const fetchApplications = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await fetch(`http://localhost:8000/api/applications/recruiter/${recruiterData._id}`);
+      const data = await response.json();
+      
+      if (response.ok) {
+        setApplications(data);
+      } else {
+        console.error('Failed to fetch applications:', data.error);
+        setError(data.error || 'Failed to fetch applications');
+      }
+    } catch (error) {
+      console.error('Error fetching applications:', error);
+      setError('Error connecting to server');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Extract unique candidates from applications
+  const candidates = applications.map(app => ({
+    id: app.student._id,
+    name: app.student.name,
+    email: app.student.email,
+    university: app.student.university,
+    branch: app.student.branch,
+    year: app.student.year,
+    cgpa: app.student.cgpa,
+    skills: app.student.resumeSkills || [],
+    status: app.student.verified ? 'Verified' : 'Pending',
+    applicationStatus: app.status,
+    appliedAt: app.appliedAt,
+    jobTitle: app.job.title,
+    phone: app.student.phone,
+    linkedInId: app.student.linkedInId,
+    githubId: app.student.githubId,
+    placementStatus: app.student.placementStatus
+  }));
+
+  // Remove duplicates (same student applying to multiple jobs)
+  const uniqueCandidates = candidates.reduce((acc, current) => {
+    const existing = acc.find(item => item.id === current.id);
+    if (!existing) {
+      acc.push(current);
+    }
+    return acc;
+  }, []);
+
+  const branches = [...new Set(uniqueCandidates.map(c => c.branch).filter(Boolean))];
+
+  const filteredCandidates = uniqueCandidates.filter(candidate => {
+    const matchesSearch = candidate.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         candidate.university?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         candidate.email?.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesBranch = filterBranch === "all" || candidate.branch === filterBranch;
     return matchesSearch && matchesBranch;
   });
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <div className="bg-green-100 p-3 rounded-lg">
+            <Users size={32} className="text-green-600" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">Candidate Pool</h2>
+            <p className="text-gray-600">Loading candidates...</p>
+          </div>
+        </div>
+        <div className="bg-white rounded-xl border shadow-sm p-8 text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading candidate applications...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <div className="bg-green-100 p-3 rounded-lg">
+            <Users size={32} className="text-green-600" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">Candidate Pool</h2>
+            <p className="text-gray-600">Error loading candidates</p>
+          </div>
+        </div>
+        <div className="bg-red-50 border border-red-200 rounded-xl p-6 text-center">
+          <p className="text-red-800">{error}</p>
+          <button 
+            onClick={fetchApplications}
+            className="mt-4 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -894,7 +1207,9 @@ const CandidatePool = () => {
         </div>
         <div>
           <h2 className="text-2xl font-bold text-gray-900">Candidate Pool</h2>
-          <p className="text-gray-600">Browse and discover talented candidates</p>
+          <p className="text-gray-600">
+            Browse and discover talented candidates ({uniqueCandidates.length} total)
+          </p>
         </div>
       </div>
 
@@ -946,41 +1261,71 @@ const CandidatePool = () => {
             <div className="space-y-2 mb-4">
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <GraduationCap size={16} />
-                {candidate.branch} • Year {candidate.year}
+                {candidate.branch || 'N/A'} • Year {candidate.year || 'N/A'}
               </div>
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <Award size={16} />
-                CGPA: {candidate.cgpa}
+                CGPA: {candidate.cgpa || 'N/A'}
               </div>
               <div className="flex items-center gap-2 text-sm text-gray-600">
                 <Mail size={16} />
-                {candidate.email}
+                {candidate.email || 'N/A'}
               </div>
+              {candidate.placementStatus && (
+                <div className="flex items-center gap-2 text-sm text-gray-600">
+                  <Badge variant={candidate.placementStatus === 'Placed' ? 'approved' : 'pending'}>
+                    {candidate.placementStatus}
+                  </Badge>
+                </div>
+              )}
             </div>
 
             <div className="mb-4">
               <p className="text-sm text-gray-500 mb-2">Skills:</p>
               <div className="flex flex-wrap gap-1">
-                {candidate.skills.slice(0, 3).map((skill, idx) => (
-                  <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
-                    {skill}
-                  </span>
-                ))}
-                {candidate.skills.length > 3 && (
-                  <span className="text-xs text-gray-500">+{candidate.skills.length - 3} more</span>
+                {candidate.skills && candidate.skills.length > 0 ? (
+                  <>
+                    {candidate.skills.slice(0, 3).map((skill, idx) => (
+                      <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
+                        {skill}
+                      </span>
+                    ))}
+                    {candidate.skills.length > 3 && (
+                      <span className="text-xs text-gray-500">+{candidate.skills.length - 3} more</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-xs text-gray-500">No skills listed</span>
                 )}
               </div>
             </div>
 
             <div className="flex gap-2">
-              <button className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors">
+              <button 
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
+                onClick={() => window.open(`mailto:${candidate.email}`, '_blank')}
+              >
                 <Eye size={16} />
                 View Profile
               </button>
-              <button className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors">
-                <Send size={16} />
-                Contact
-              </button>
+              {candidate.linkedInId && (
+                <button 
+                  className="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
+                  onClick={() => window.open(`https://linkedin.com/in/${candidate.linkedInId}`, '_blank')}
+                  title="LinkedIn Profile"
+                >
+                  <ExternalLink size={16} />
+                </button>
+              )}
+              {candidate.githubId && (
+                <button 
+                  className="bg-gray-700 hover:bg-gray-800 text-white px-3 py-2 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
+                  onClick={() => window.open(`https://github.com/${candidate.githubId}`, '_blank')}
+                  title="GitHub Profile"
+                >
+                  <ExternalLink size={16} />
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -996,56 +1341,35 @@ const CandidatePool = () => {
 };
 
 // Analytics Component
-const Analytics = () => {
-  const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
-
+const Analytics = ({ recruiterData }) => {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Total Applications</p>
-          <h3 className="text-3xl font-bold text-gray-800">156</h3>
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className="bg-green-100 p-3 rounded-lg">
+          <BarChart3 size={32} className="text-green-600" />
         </div>
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Interview Rate</p>
-          <h3 className="text-3xl font-bold text-green-600">25%</h3>
-        </div>
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Hiring Success Rate</p>
-          <h3 className="text-3xl font-bold text-blue-600">16.7%</h3>
-        </div>
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Avg Time to Hire</p>
-          <h3 className="text-3xl font-bold text-purple-600">12 days</h3>
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900">Recruitment Analytics</h2>
+          <p className="text-gray-600">Insights and metrics for your hiring process</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <h3 className="text-lg font-semibold mb-4">Application Trend Over Time</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={APPLICATION_TREND}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="month" />
-              <YAxis />
-              <RechartsTooltip />
-              <Line type="monotone" dataKey="applications" stroke="#3b82f6" strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
+      {/* Coming Soon */}
+      <div className="bg-white rounded-xl shadow-md p-12 text-center">
+        <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <BarChart3 className="h-8 w-8 text-blue-600" />
         </div>
-
-        <div className="bg-white rounded-xl shadow-md p-6">
-          <h3 className="text-lg font-semibold mb-4">Applications by Department</h3>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={DEPARTMENT_STATS}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="department" />
-              <YAxis />
-              <RechartsTooltip />
-              <Bar dataKey="applications" fill="#3b82f6" name="Applications" />
-              <Bar dataKey="hired" fill="#10b981" name="Hired" />
-            </BarChart>
-          </ResponsiveContainer>
+        <h3 className="text-xl font-semibold text-gray-900 mb-2">Analytics Coming Soon</h3>
+        <p className="text-gray-600 max-w-md mx-auto">
+          We're working on comprehensive analytics to help you understand your recruitment performance, 
+          including application trends, conversion rates, and hiring metrics.
+        </p>
+        <div className="mt-6 p-4 bg-blue-50 rounded-lg">
+          <p className="text-sm text-blue-800">
+            <strong>Preview features:</strong> Application analytics, Candidate pipeline metrics, 
+            Time-to-hire tracking, Success rate analysis
+          </p>
         </div>
       </div>
     </div>
@@ -1056,8 +1380,38 @@ const Analytics = () => {
 const Company = () => {
   const [collapsed, setCollapsed] = useState(false);
   const [currentRoute, setCurrentRoute] = useState('/dashboard');
+  const [recruiterData, setRecruiterData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (user?.uid) {
+      fetchRecruiterData();
+    }
+  }, [user]);
+
+  const fetchRecruiterData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await fetch(`http://localhost:8000/api/recruiters/uid/${user.uid}`);
+      const data = await response.json();
+      
+      if (response.ok) {
+        setRecruiterData(data);
+      } else {
+        console.error('Failed to fetch recruiter data:', data.error);
+        setError(data.error || 'Failed to fetch recruiter data');
+      }
+    } catch (error) {
+      console.error('Error fetching recruiter data:', error);
+      setError('Error connecting to server');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -1071,19 +1425,92 @@ const Company = () => {
   const renderContent = () => {
     switch (currentRoute) {
       case '/dashboard':
-        return <DashboardOverview />;
+        return <DashboardOverview recruiterData={recruiterData} />;
       case '/jobs':
-        return <JobManagement />;
+        return <JobManagement recruiterData={recruiterData} />;
       case '/applications':
-        return <Applications />;
+        return <Applications recruiterData={recruiterData} />;
+      case '/job-applications':
+        return <JobApplicationsView recruiter={recruiterData} />;
       case '/candidates':
-        return <CandidatePool />;
+        return <CandidatePool recruiterData={recruiterData} />;
       case '/analytics':
-        return <Analytics />;
+        return <Analytics recruiterData={recruiterData} />;
       default:
-        return <DashboardOverview />;
+        return <DashboardOverview recruiterData={recruiterData} />;
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading company dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Loading Company Dashboard</h2>
+          <p className="text-gray-600">Please wait while we fetch your data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Building className="h-8 w-8 text-red-500" />
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Error Loading Dashboard</h2>
+          <p className="text-gray-600 mb-4">{error}</p>
+          <div className="flex gap-3 justify-center">
+            <button 
+              onClick={fetchRecruiterData}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
+            >
+              Retry
+            </button>
+            <button 
+              onClick={handleLogout}
+              className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors"
+            >
+              Back to Login
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!recruiterData) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Building className="h-8 w-8 text-red-500" />
+          </div>
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Company Profile Not Found</h2>
+          <p className="text-gray-600 mb-4">Please contact support to set up your company profile.</p>
+          <button 
+            onClick={handleLogout}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors"
+          >
+            Back to Login
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -1094,7 +1521,7 @@ const Company = () => {
         setCurrentRoute={setCurrentRoute}
         onLogout={handleLogout}
       />
-      <HeaderBar collapsed={collapsed} onLogout={handleLogout} />
+      <HeaderBar collapsed={collapsed} onLogout={handleLogout} recruiterData={recruiterData} />
       
       <main className={`${collapsed ? 'ml-20' : 'ml-64'} transition-all duration-300 pt-20 p-6`}>
         <div className="max-w-7xl mx-auto">

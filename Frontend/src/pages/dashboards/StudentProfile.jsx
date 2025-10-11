@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 
-const StudentProfile = () => {
+const StudentProfile = ({ onProfileUpdate }) => {
   const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [editMode, setEditMode] = useState(true);
@@ -71,10 +71,20 @@ const StudentProfile = () => {
       });
       const data = await res.json();
       if (res.ok && !data.error) {
-        setProfile(data);
-        setSuccess('Profile updated successfully');
+        setProfile(data.student);
+        setForm(data.student);
+        if (data.requiresVerification) {
+          setSuccess('Profile updated successfully. Your profile changes require TPO verification before you can access job opportunities.');
+        } else {
+          setSuccess('Profile updated successfully');
+        }
         setShowToast(true);
         setEditMode(false);
+        
+        // Call the callback to refresh student data in parent component
+        if (onProfileUpdate) {
+          onProfileUpdate();
+        }
       } else {
         setError(data.error || 'Update failed');
         setShowToast(true);
@@ -104,13 +114,23 @@ const StudentProfile = () => {
       });
       const data = await res.json();
       if (res.ok) {
-        // Refresh profile to show new resume path
-        setSuccess('Resume uploaded successfully');
+        // Update profile with new data from response
+        if (data.student) {
+          setProfile(data.student);
+          setForm(data.student);
+        }
+        
+        if (data.requiresVerification) {
+          setSuccess('Resume uploaded successfully. Your resume changes require TPO verification before you can access job opportunities.');
+        } else {
+          setSuccess('Resume uploaded successfully');
+        }
         setShowToast(true);
-        // reload profile
-        const profileRes = await fetch(`http://localhost:8000/api/students/${user.uid}`);
-        const profileData = await profileRes.json();
-        if (profileRes.ok) setProfile(profileData), setForm(profileData);
+        
+        // Call the callback to refresh student data in parent component
+        if (onProfileUpdate) {
+          onProfileUpdate();
+        }
       } else {
         setError(data.error || 'Upload failed');
         setShowToast(true);
@@ -213,6 +233,36 @@ const StudentProfile = () => {
           <div>
             <label className="block font-medium">University</label>
             <input name="university" value={form.university || ''} onChange={handleChange} disabled={!editMode} className="w-full border rounded px-3 py-2" />
+          </div>
+          <div>
+            <label className="block font-medium">Branch</label>
+            <select 
+              name="branch" 
+              value={form.branch || ''} 
+              onChange={handleChange} 
+              disabled={!editMode} 
+              className="w-full border rounded px-3 py-2"
+            >
+              <option value="">Select Branch</option>
+              <option value="Computer Science Engineering (CSE)">Computer Science Engineering (CSE)</option>
+              <option value="Information Technology (IT)">Information Technology (IT)</option>
+              <option value="Electronics and Communication Engineering (ECE)">Electronics and Communication Engineering (ECE)</option>
+              <option value="Electrical Engineering (EE)">Electrical Engineering (EE)</option>
+              <option value="Mechanical Engineering (MECH)">Mechanical Engineering (MECH)</option>
+              <option value="Civil Engineering (CIVIL)">Civil Engineering (CIVIL)</option>
+              <option value="Chemical Engineering (CHEM)">Chemical Engineering (CHEM)</option>
+              <option value="Aerospace Engineering (AERO)">Aerospace Engineering (AERO)</option>
+              <option value="Biotechnology (BT)">Biotechnology (BT)</option>
+              <option value="Industrial Engineering (IE)">Industrial Engineering (IE)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-medium">Year of Graduation</label>
+            <input name="year" type="number" min="2020" max="2030" value={form.year || ''} onChange={handleChange} disabled={!editMode} className="w-full border rounded px-3 py-2" />
+          </div>
+          <div>
+            <label className="block font-medium">Phone Number</label>
+            <input name="phone" type="tel" value={form.phone || ''} onChange={handleChange} disabled={!editMode} className="w-full border rounded px-3 py-2" />
           </div>
           <div>
             <label className="block font-medium">CGPA</label>

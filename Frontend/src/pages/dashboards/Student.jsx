@@ -1,42 +1,123 @@
-import { Award, BarChart3, Bell, Briefcase, Calendar, CheckCircle, ChevronDown, Clock, Code, DollarSign, Download, Eye, FileSearch, FileText, GraduationCap, LayoutDashboard, LogOut, Mail, MapPin, Menu, Search, Target, TrendingUp, User, Users, X, XCircle, BookOpen, Star, Building, UserCheck, Send, Plus, Edit, Trash2 } from 'lucide-react';
+import { AlertTriangle, Award, BarChart3, Bell, Briefcase, Calendar, CheckCircle, ChevronDown, Clock, Code, DollarSign, Download, Eye, FileSearch, FileText, GraduationCap, LayoutDashboard, LogOut, Mail, MapPin, Menu, Search, Target, TrendingUp, User, Users, X, XCircle, BookOpen, Star, Building, UserCheck, Send, Plus, Edit, Trash2 } from 'lucide-react';
 import StudentProfile from './StudentProfile';
 import React, { useState, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
-// Badge Component
-const Badge = ({ children, variant = "default" }) => {
-  const variants = {
-    default: "bg-gray-100 text-gray-800",
-    pending: "bg-yellow-100 text-yellow-800",
-    "under review": "bg-blue-100 text-blue-800",
-    "interview scheduled": "bg-green-100 text-green-800",
-    approved: "bg-green-100 text-green-800",
-    rejected: "bg-red-100 text-red-800",
-    active: "bg-green-100 text-green-800"
-  };
+// Import our new modular components
+import ApprovedJobsList from '../../components/Jobs/ApprovedJobsList';
+import StudentApplicationsList from '../../components/Applications/StudentApplicationsList';
+import Badge from '../../components/shared/Badge';
+import Toast from '../../components/shared/Toast';
 
+// Badge and Toast components are now imported from shared components
+
+// Student Profile Disclaimer for Unverified Students
+const StudentProfileDisclaimer = ({ student, onClose, onReVerificationRequest }) => {
   return (
-    <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${variants[variant.toLowerCase()] || variants.default}`}>
-      {children}
-    </span>
-  );
-};
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-lg w-full">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-amber-800 flex items-center gap-2">
+              <AlertTriangle className="text-amber-500" size={24} />
+              Profile Verification Required
+            </h3>
+            <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+              <X size={24} />
+            </button>
+          </div>
+          
+          <div className="mb-6">
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
+              <p className="text-sm text-amber-800 mb-2">
+                <strong>Hello {student?.name || 'Student'},</strong>
+              </p>
+              <p className="text-sm text-amber-700">
+                Your profile is currently <strong>not verified</strong> by the TPO. This means you may not be eligible for placement opportunities until verification is complete.
+              </p>
+            </div>
 
-// Toast Notification
-const Toast = ({ message, type = "success", onClose }) => {
-  React.useEffect(() => {
-    const timer = setTimeout(onClose, 3000);
-    return () => clearTimeout(timer);
-  }, [onClose]);
+            {student?.rejected && student?.rejectionReason && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                <h4 className="font-semibold text-red-800 mb-2">Previous Rejection Reason:</h4>
+                <p className="text-sm text-red-700">{student.rejectionReason}</p>
+                {student.rejectedAt && (
+                  <p className="text-xs text-red-600 mt-2">
+                    Rejected on: {new Date(student.rejectedAt).toLocaleString()}
+                  </p>
+                )}
+                {student?.rejected && onReVerificationRequest && (
+                  <div className="mt-3">
+                    <button
+                      onClick={onReVerificationRequest}
+                      className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors"
+                    >
+                      Request Re-verification
+                    </button>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Click to re-submit your profile for verification after making the necessary changes.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
-  const bgColor = type === "success" ? "bg-green-500" : "bg-red-500";
+            <div className="space-y-3">
+              <h4 className="font-semibold text-gray-800">To complete verification, please ensure:</h4>
+              <ul className="text-sm text-gray-600 space-y-2 ml-4">
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  All profile information is complete and accurate
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  Valid resume has been uploaded
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  CGPA and academic records are correct
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  GitHub and LinkedIn profiles are properly linked
+                </li>
+              </ul>
+            </div>
+          </div>
 
-  return (
-    <div className={`fixed bottom-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 animate-slide-up z-50`}>
-      {type === "success" ? <CheckCircle size={20} /> : <XCircle size={20} />}
-      <span>{message}</span>
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+            >
+              I Understand
+            </button>
+            {student?.rejected && onReVerificationRequest && (
+              <button
+                onClick={() => {
+                  onReVerificationRequest();
+                  onClose();
+                }}
+                className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+              >
+                Request Re-verification
+              </button>
+            )}
+            <button
+              onClick={() => {
+                onClose();
+                // Could navigate to profile edit page
+                // navigate('/profile/edit');
+              }}
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            >
+              Update Profile
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };
@@ -188,39 +269,8 @@ const DashboardOverview = ({ applications = [] }) => {
   );
 };
 
-// Job Search Component
-const JobSearch = () => {
-  const [jobs, setJobs] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [toast, setToast] = useState(null);
-
-  useEffect(() => {
-    fetch('http://localhost:8000/api/students')
-      .then(res => res.json())
-      .then(data => {
-        if (Array.isArray(data.jobs) && data.jobs.length > 0) {
-          setJobs(data.jobs);
-        } else {
-          setJobs([]);
-        }
-      })
-      .catch(() => {
-        setJobs([]);
-      });
-  }, []);
-
-  // Filter jobs by search term
-  const filteredJobs = jobs.filter(
-    job =>
-      job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      job.company.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  // Dummy apply handler
-  const handleApply = (jobId) => {
-    setToast({ message: 'Applied successfully!', type: 'success' });
-  };
-
+// Job Search Component - now uses the ApprovedJobsList component
+const JobSearch = ({ student }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -229,101 +279,19 @@ const JobSearch = () => {
           <Briefcase size={32} className="text-blue-600" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Job Search</h2>
-          <p className="text-gray-600">Find and apply to jobs that match your skills</p>
-        </div>
-      </div>
-      {/* Toast */}
-      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
-
-      {/* Filters */}
-      <div className="bg-white rounded-xl border shadow-sm p-4">
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1 relative">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
-            <input
-              type="text"
-              placeholder="Search by job title or company..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
+          <h2 className="text-2xl font-bold text-gray-900">Job Opportunities</h2>
+          <p className="text-gray-600">Browse and apply to jobs approved by your TPO</p>
         </div>
       </div>
 
-      {/* Job Cards */}
-      <div className="space-y-4">
-        {filteredJobs.length > 0 ? (
-          filteredJobs.map((job) => (
-            <div key={job.id} className="bg-white rounded-xl border shadow-sm p-6 hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start mb-4">
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">{job.title}</h3>
-                  <p className="text-gray-600 flex items-center gap-2 mb-2">
-                    <Building size={16} />
-                    {job.company}
-                  </p>
-                  <div className="flex items-center gap-4 text-sm text-gray-500">
-                    <div className="flex items-center gap-1">
-                      <MapPin size={14} />
-                      {job.location}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <DollarSign size={14} />
-                      {job.salary}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Clock size={14} />
-                      {job.experience}
-                    </div>
-                  </div>
-                </div>
-                <Badge variant="active">Active</Badge>
-              </div>
-              <p className="text-gray-700 mb-4">{job.description}</p>
-              <div className="mb-4">
-                <p className="text-sm text-gray-500 mb-2 font-semibold">Required Skills:</p>
-                <div className="flex flex-wrap gap-2">
-                  {job.mandatorySkills.map((skill, idx) => (
-                    <Badge key={idx} variant="default">{skill}</Badge>
-                  ))}
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="text-sm text-gray-500">
-                  Posted: {new Date(job.postedOn).toLocaleDateString()}
-                </div>
-                <button
-                  onClick={() => handleApply(job.id)}
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
-                >
-                  <Send size={16} />
-                  Apply Now
-                </button>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="text-center py-12 text-gray-500">
-            No jobs found matching your criteria
-          </div>
-        )}
-      </div>
+      {/* Approved Jobs List Component */}
+      <ApprovedJobsList student={student} />
     </div>
   );
 };
 
-// Applications Component
-const Applications = ({ applications = [] }) => {
-  const [filterStatus, setFilterStatus] = useState("all");
-
-  const filteredApplications = applications.filter(app => 
-    filterStatus === "all" || app.status.toLowerCase() === filterStatus.toLowerCase()
-  );
-
-  const statuses = ['all', 'under review', 'interview scheduled', 'approved', 'rejected'];
-
+// Applications Component - now uses the StudentApplicationsList component
+const Applications = ({ student }) => {
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -337,89 +305,97 @@ const Applications = ({ applications = [] }) => {
         </div>
       </div>
 
-      {/* Filter */}
-      <div className="bg-white rounded-xl border shadow-sm p-4">
-        <div className="flex gap-3">
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-          >
-            {statuses.map(status => (
-              <option key={status} value={status}>
-                {status === 'all' ? 'All Applications' : status.charAt(0).toUpperCase() + status.slice(1)}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-
-      {/* Applications Table */}
-      <div className="bg-white rounded-xl border shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 border-b">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Position</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Company</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applied Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Interview Date</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredApplications.map((app) => (
-                <tr key={app.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="font-medium text-gray-900">{app.position}</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">{app.company}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">{new Date(app.appliedDate).toLocaleDateString()}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-gray-700">
-                    {app.interviewDate ? new Date(app.interviewDate).toLocaleDateString() : '-'}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <Badge variant={app.status.toLowerCase()}>
-                      {app.status}
-                    </Badge>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <button className="text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors">
-                      <Eye size={18} />
-                      View Details
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {filteredApplications.length === 0 && (
-          <div className="text-center py-12 text-gray-500">
-            No applications found
-          </div>
-        )}
-      </div>
+      {/* Student Applications List Component */}
+      <StudentApplicationsList student={student} />
     </div>
   );
 }
 // Profile Component
 const Profile = () => {
-  const [profile, setProfile] = useState({
-    name: "Rahul Sharma",
-    email: "rahul.sharma@university.edu",
-    phone: "+91 98765 43210",
-    branch: "Computer Science",
-    year: 2025,
-    cgpa: 8.5,
-    skills: ["React", "Node.js", "Python", "SQL"],
-    projects: ["E-commerce Platform", "Chat Application"],
-    certifications: ["AWS Certified", "Google Cloud Professional"],
-    resume: "https://example.com/resume.pdf"
-  });
-
+  const { user } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
+
+  useEffect(() => {
+    if (user?.uid) {
+      fetchProfile();
+    }
+  }, [user]);
+
+  const fetchProfile = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch(`http://localhost:8000/api/students/${user.uid}`);
+      const data = await response.json();
+      
+      if (response.ok) {
+        setProfile(data);
+      } else {
+        console.error('Failed to fetch profile:', data.error);
+        setError('Failed to load profile');
+      }
+    } catch (error) {
+      console.error('Error fetching profile:', error);
+      setError('Error connecting to server');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveProfile = async () => {
+    try {
+      const response = await fetch(`http://localhost:8000/api/students/${user.uid}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: profile.name,
+          phone: profile.phone,
+          branch: profile.branch,
+          year: profile.year,
+          cgpa: profile.cgpa,
+          university: profile.university,
+        }),
+      });
+
+      if (response.ok) {
+        setIsEditing(false);
+        // Show success message
+      } else {
+        console.error('Failed to save profile');
+        // Show error message
+      }
+    } catch (error) {
+      console.error('Error saving profile:', error);
+      // Show error message
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-xl shadow-md p-6 text-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+        <p className="mt-4 text-gray-600">Loading profile...</p>
+      </div>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <div className="bg-white rounded-xl shadow-md p-6 text-center">
+        <p className="text-red-600">{error || 'Profile not found'}</p>
+        <button 
+          onClick={fetchProfile}
+          className="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -438,7 +414,7 @@ const Profile = () => {
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-lg font-semibold">Profile Information</h3>
           <button
-            onClick={() => setIsEditing(!isEditing)}
+            onClick={isEditing ? saveProfile : () => setIsEditing(true)}
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium flex items-center gap-2 transition-colors"
           >
             <Edit size={16} />
@@ -451,7 +427,7 @@ const Profile = () => {
             <label className="block text-sm font-medium text-gray-700 mb-2">Full Name</label>
             <input
               type="text"
-              value={profile.name}
+              value={profile.name || ''}
               onChange={(e) => setProfile({...profile, name: e.target.value})}
               disabled={!isEditing}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
@@ -461,9 +437,9 @@ const Profile = () => {
             <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
             <input
               type="email"
-              value={profile.email}
+              value={profile.email || ''}
               onChange={(e) => setProfile({...profile, email: e.target.value})}
-              disabled={!isEditing}
+              disabled={true}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
             />
           </div>
@@ -471,28 +447,49 @@ const Profile = () => {
             <label className="block text-sm font-medium text-gray-700 mb-2">Phone</label>
             <input
               type="tel"
-              value={profile.phone}
+              value={profile.phone || ''}
               onChange={(e) => setProfile({...profile, phone: e.target.value})}
               disabled={!isEditing}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Branch</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">University</label>
             <input
               type="text"
-              value={profile.branch}
-              onChange={(e) => setProfile({...profile, branch: e.target.value})}
+              value={profile.university || ''}
+              onChange={(e) => setProfile({...profile, university: e.target.value})}
               disabled={!isEditing}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
             />
           </div>
           <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Branch</label>
+            <select
+              value={profile.branch || ''}
+              onChange={(e) => setProfile({...profile, branch: e.target.value})}
+              disabled={!isEditing}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
+            >
+              <option value="">Select Branch</option>
+              <option value="Computer Science Engineering (CSE)">Computer Science Engineering (CSE)</option>
+              <option value="Information Technology (IT)">Information Technology (IT)</option>
+              <option value="Electronics and Communication Engineering (ECE)">Electronics and Communication Engineering (ECE)</option>
+              <option value="Electrical Engineering (EE)">Electrical Engineering (EE)</option>
+              <option value="Mechanical Engineering (MECH)">Mechanical Engineering (MECH)</option>
+              <option value="Civil Engineering (CIVIL)">Civil Engineering (CIVIL)</option>
+              <option value="Chemical Engineering (CHEM)">Chemical Engineering (CHEM)</option>
+              <option value="Aerospace Engineering (AERO)">Aerospace Engineering (AERO)</option>
+              <option value="Biotechnology (BT)">Biotechnology (BT)</option>
+              <option value="Industrial Engineering (IE)">Industrial Engineering (IE)</option>
+            </select>
+          </div>
+          <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Graduation Year</label>
             <input
               type="number"
-              value={profile.year}
-              onChange={(e) => setProfile({...profile, year: parseInt(e.target.value)})}
+              value={profile.year || ''}
+              onChange={(e) => setProfile({...profile, year: parseInt(e.target.value) || ''})}
               disabled={!isEditing}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
             />
@@ -502,8 +499,8 @@ const Profile = () => {
             <input
               type="number"
               step="0.1"
-              value={profile.cgpa}
-              onChange={(e) => setProfile({...profile, cgpa: parseFloat(e.target.value)})}
+              value={profile.cgpa || ''}
+              onChange={(e) => setProfile({...profile, cgpa: parseFloat(e.target.value) || ''})}
               disabled={!isEditing}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50"
             />
@@ -603,6 +600,8 @@ const Student = () => {
   const [currentRoute, setCurrentRoute] = useState('/dashboard');
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const [studentData, setStudentData] = useState(null);
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
 
   const handleLogout = async () => {
     try {
@@ -613,25 +612,121 @@ const Student = () => {
     }
   };
 
+  const handleReVerificationRequest = async () => {
+    if (!user || !user.uid) return;
+    
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`http://localhost:8000/api/students/${user.uid}/request-verification`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`,
+        },
+      });
+      
+      if (response.ok) {
+        const result = await response.json();
+        console.log('Re-verification requested:', result.message);
+        
+        // Update student data to reflect new status
+        setStudentData(prev => ({
+          ...prev,
+          pendingVerification: true,
+          rejected: false,
+          rejectionReason: null,
+          rejectedAt: null
+        }));
+        
+        // Show success message or update UI
+        alert('Re-verification request submitted successfully!');
+        // Close disclaimer after successful request
+        setShowDisclaimer(false);
+      } else {
+        console.error('Failed to request re-verification');
+        alert('Failed to submit re-verification request. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error requesting re-verification:', error);
+      alert('Error submitting request. Please check your connection.');
+    }
+  };
+
   const [applications, setApplications] = useState([]);
+  
   useEffect(() => {
-  // Fetch applications from backend
-  fetch('http://localhost:8000/api/students/applications')
-      .then(res => res.json())
-      .then(data => setApplications(data.applications || []))
-      .catch(() => setApplications([]));
-  }, []);
+    if (!user || !user.uid) return;
+    
+    // Fetch applications from backend using user's UID
+    const fetchApplications = async () => {
+      try {
+        const idToken = await user.getIdToken();
+        const response = await fetch(`http://localhost:8000/api/students/${user.uid}/applications`, {
+          headers: {
+            'Authorization': `Bearer ${idToken}`,
+          },
+        });
+        const data = await response.json();
+        setApplications(data.applications || []);
+      } catch (error) {
+        console.error('Error fetching applications:', error);
+        setApplications([]);
+      }
+    };
+    
+    fetchApplications();
+  }, [user]);
+
+  // Fetch student data and check verification status
+  const fetchStudentData = async () => {
+    if (!user || !user.uid) return;
+    
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`http://localhost:8000/api/students/${user.uid}`, {
+        headers: {
+          'Authorization': `Bearer ${idToken}`,
+        },
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setStudentData(data);
+        // Show disclaimer if student is not verified
+        if (!data.verified) {
+          setShowDisclaimer(true);
+        }
+      } else {
+        throw new Error('Student not found');
+      }
+    } catch (err) {
+      console.error('Error fetching student data:', err);
+      // If student doesn't exist, they might need to complete registration
+      setShowDisclaimer(true);
+    }
+  };
+
+  useEffect(() => {
+    fetchStudentData();
+  }, [user]);
+
+  // Refresh student data when returning to dashboard from profile
+  useEffect(() => {
+    if (currentRoute === '/dashboard' && user) {
+      fetchStudentData();
+    }
+  }, [currentRoute, user]);
 
   const renderContent = () => {
     switch (currentRoute) {
       case '/dashboard':
         return <DashboardOverview applications={applications} />;
       case '/jobs':
-        return <JobSearch />;
+        return <JobSearch student={studentData} />;
       case '/applications':
-        return <Applications applications={applications} />;
+        return <Applications student={studentData} />;
       case '/profile':
-        return <StudentProfile />;
+        return <StudentProfile onProfileUpdate={fetchStudentData} />;
       case '/analytics':
         return <Analytics />;
       default:
@@ -651,9 +746,44 @@ const Student = () => {
       <HeaderBar collapsed={collapsed} onLogout={handleLogout} setCurrentRoute={setCurrentRoute} />
       <main className={`${collapsed ? 'ml-20' : 'ml-64'} transition-all duration-300 pt-20 p-6`}>
         <div className="max-w-7xl mx-auto">
+          {/* Verification Status Banner */}
+          {studentData && !studentData.verified && (
+            <div className="mb-6 bg-amber-50 border border-amber-200 rounded-lg p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <AlertTriangle className="text-amber-500" size={20} />
+                  <div>
+                    <h4 className="font-semibold text-amber-800">Profile Verification Required</h4>
+                    <p className="text-sm text-amber-700">
+                      {studentData.rejected 
+                        ? 'Your profile was rejected. Click to see details and update your information.'
+                        : 'Your profile is awaiting TPO verification for placement eligibility.'
+                      }
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowDisclaimer(true)}
+                  className="px-4 py-2 bg-amber-600 text-white text-sm rounded-lg hover:bg-amber-700"
+                >
+                  View Details
+                </button>
+              </div>
+            </div>
+          )}
+          
           {renderContent()}
         </div>
       </main>
+
+      {/* Show disclaimer if student is not verified */}
+      {showDisclaimer && (
+        <StudentProfileDisclaimer
+          student={studentData}
+          onClose={() => setShowDisclaimer(false)}
+          onReVerificationRequest={handleReVerificationRequest}
+        />
+      )}
     </div>
   );
 };

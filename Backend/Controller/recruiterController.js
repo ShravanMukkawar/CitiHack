@@ -1,5 +1,22 @@
 const Recruiter = require('../Models/recruiter');
 
+// Helper: find recruiter by param (firebaseUid or ObjectId)
+async function findRecruiterByParam(paramId) {
+  let recruiter = null;
+  if (paramId) {
+    // try firebaseUid first
+    recruiter = await Recruiter.findOne({ firebaseUid: paramId });
+    if (!recruiter) {
+      try {
+        recruiter = await Recruiter.findById(paramId);
+      } catch (e) {
+        recruiter = null;
+      }
+    }
+  }
+  return recruiter;
+}
+
 // Create recruiter
 exports.createRecruiter = async (req, res) => {
   try {
@@ -34,37 +51,42 @@ exports.getRecruiterByUid = async (req, res) => {
   }
 };
 
-// Get recruiter by id
+// Get recruiter by id (handles both Firebase UID and MongoDB ObjectId)
 exports.getRecruiterById = async (req, res) => {
   try {
-    const recruiter = await Recruiter.findById(req.params.id).populate({ path: 'jobPosts', options: { sort: { createdAt: -1 } } });
+    const recruiter = await findRecruiterByParam(req.params.id);
     if (!recruiter) return res.status(404).json({ error: 'Recruiter not found' });
+    
+    await recruiter.populate({ path: 'jobPosts', options: { sort: { createdAt: -1 } } });
     res.json(recruiter);
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
 };
 
-// Update recruiter by id
+// Update recruiter by id (handles both Firebase UID and MongoDB ObjectId)
 exports.updateRecruiter = async (req, res) => {
   try {
-    const recruiter = await Recruiter.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
+    let recruiter = await findRecruiterByParam(req.params.id);
     if (!recruiter) return res.status(404).json({ error: 'Recruiter not found' });
+    
+    // Update the recruiter with new data
+    Object.assign(recruiter, req.body);
+    await recruiter.save();
+    
     res.json(recruiter);
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
 };
 
-// Delete recruiter by id
+// Delete recruiter by id (handles both Firebase UID and MongoDB ObjectId)
 exports.deleteRecruiter = async (req, res) => {
   try {
-    const recruiter = await Recruiter.findByIdAndDelete(req.params.id);
+    const recruiter = await findRecruiterByParam(req.params.id);
     if (!recruiter) return res.status(404).json({ error: 'Recruiter not found' });
+    
+    await Recruiter.findByIdAndDelete(recruiter._id);
     res.json({ message: 'Recruiter deleted' });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });

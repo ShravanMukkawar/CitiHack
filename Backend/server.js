@@ -32,6 +32,8 @@ app.use('/api/recruiters', require('./Routes/recruiter'));
 app.use('/api/tpos', require('./Routes/tpo'));
 // Job routes
 app.use('/api/jobs', require('./Routes/job'));
+// Application routes
+app.use('/api/applications', require('./Routes/application'));
 // Basic route
 app.get('/', (req, res) => {
   res.send('Smart Recruiting Platform API');

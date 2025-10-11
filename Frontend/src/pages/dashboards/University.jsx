@@ -1,67 +1,8 @@
-import { Award, BarChart3, Bell, Briefcase, Calendar, CheckCircle, ChevronDown, Clock, Code, DollarSign, Download, Eye, FileSearch, FileText, GraduationCap, LayoutDashboard, LogOut, Mail, MapPin, Menu, Search, Target, TrendingUp, User, Users, X, XCircle } from 'lucide-react';
+import { AlertTriangle, Award, BarChart3, Bell, Briefcase, Calendar, CheckCircle, ChevronDown, Clock, Code, DollarSign, Download, Eye, FileSearch, FileText, GraduationCap, LayoutDashboard, LogOut, Mail, MapPin, Menu, Search, Target, TrendingUp, User, Users, X, XCircle } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
-const mockJobs = [
-  {
-    id: 2,
-    title: "Data Analyst",
-    company: "Analytics Corp",
-    postedOn: "2025-10-05",
-    status: "pending",
-    description: "Join our data team to extract insights from complex datasets and drive business decisions.",
-    mandatorySkills: ["Python", "SQL", "Excel"],
-    importantSkills: ["Tableau", "Power BI", "Statistics"],
-    niceToHaveSkills: ["Machine Learning", "R", "Spark"],
-    location: "Mumbai, India",
-    salary: "₹6-10 LPA",
-    experience: "0-1 years",
-    type: "Full-time",
-    openings: 3,
-    eligibilityBranch: ["ECE"],
-    eligibilityYear: [2024, 2025] 
-  },
-  {
-    id: 3,
-    title: "Frontend Developer",
-    company: "Digital Solutions Inc",
-    postedOn: "2025-09-28",
-    status: "approved",
-    description: "Create beautiful and responsive user interfaces for our web applications.",
-    mandatorySkills: ["HTML", "CSS", "JavaScript"],
-    importantSkills: ["React", "Tailwind CSS", "Git"],
-    niceToHaveSkills: ["Next.js", "TypeScript", "Figma"],
-    location: "Pune, India",
-    salary: "₹5-8 LPA",
-    experience: "0-2 years",
-    type: "Full-time",
-    openings: 2,
-    eligibilityBranch: ["CSE", "IT"],
-    eligibilityYear: [2024, 2025] 
-  }
-];
-
-const PLACEMENT_TREND = [
-  { month: 'Jan', placements: 15 },
-  { month: 'Feb', placements: 22 },
-  { month: 'Mar', placements: 28 },
-  { month: 'Apr', placements: 35 },
-  { month: 'May', placements: 42 },
-  { month: 'Jun', placements: 38 },
-  { month: 'Jul', placements: 45 },
-  { month: 'Aug', placements: 52 },
-  { month: 'Sep', placements: 48 },
-  { month: 'Oct', placements: 55 },
-];
-
-const BRANCH_DISTRIBUTION = [
-  { branch: 'CSE', placed: 45, total: 60 },
-  { branch: 'ECE', placed: 32, total: 50 },
-  { branch: 'MECH', placed: 18, total: 40 },
-  { branch: 'IT', placed: 38, total: 45 },
-  { branch: 'CIVIL', placed: 12, total: 35 },
-];
 
 // Badge Component
 const Badge = ({ children, variant = "default" }) => {
@@ -93,6 +34,263 @@ const Toast = ({ message, type = "success", onClose }) => {
     <div className={`fixed bottom-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2 animate-slide-up z-50`}>
       {type === "success" ? <CheckCircle size={20} /> : <XCircle size={20} />}
       <span>{message}</span>
+    </div>
+  );
+};
+
+// Rejection Statistics Component
+const RejectionStatistics = ({ rejectionStats = {} }) => {
+  const {
+    totalStudents = 0,
+    verifiedStudents = 0,
+    rejectedStudents = 0,
+    rejectionRate = 0,
+    rejectionReasons = {},
+    recentRejections = []
+  } = rejectionStats;
+
+  const reasonsData = Object.entries(rejectionReasons).map(([reason, count]) => ({
+    reason,
+    count
+  }));
+
+  return (
+    <div className="bg-white rounded-xl shadow-md p-6">
+      <div className="flex items-center justify-between mb-6">
+        <h3 className="text-lg font-semibold text-gray-800">Rejection Statistics</h3>
+        <div className="text-sm text-gray-600">
+          Total Rejections: <span className="font-medium text-red-600">{rejectedStudents}</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+        <div className="bg-red-50 p-4 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-red-600 mb-1">Rejection Rate</p>
+              <p className="text-2xl font-bold text-red-800">{rejectionRate}%</p>
+            </div>
+            <XCircle size={24} className="text-red-600" />
+          </div>
+        </div>
+        
+        <div className="bg-amber-50 p-4 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-amber-600 mb-1">Pending Review</p>
+              <p className="text-2xl font-bold text-amber-800">{totalStudents - verifiedStudents - rejectedStudents}</p>
+            </div>
+            <Clock size={24} className="text-amber-600" />
+          </div>
+        </div>
+        
+        <div className="bg-green-50 p-4 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-green-600 mb-1">Verified</p>
+              <p className="text-2xl font-bold text-green-800">{verifiedStudents}</p>
+            </div>
+            <CheckCircle size={24} className="text-green-600" />
+          </div>
+        </div>
+      </div>
+
+      {reasonsData.length > 0 && (
+        <div className="mb-6">
+          <h4 className="font-medium text-gray-800 mb-3">Common Rejection Reasons</h4>
+          <div className="space-y-2">
+            {reasonsData.map((item, idx) => (
+              <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <span className="text-sm text-gray-700">{item.reason}</span>
+                <span className="px-2 py-1 bg-red-100 text-red-800 text-xs font-medium rounded-full">
+                  {item.count}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {recentRejections.length > 0 && (
+        <div>
+          <h4 className="font-medium text-gray-800 mb-3">Recent Rejections</h4>
+          <div className="space-y-2">
+            {recentRejections.map((rejection, idx) => (
+              <div key={idx} className="p-3 bg-red-50 border border-red-100 rounded-lg">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-medium text-sm text-gray-800">{rejection.name}</span>
+                  <span className="text-xs text-gray-600">
+                    {new Date(rejection.rejectedAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <p className="text-xs text-red-700 truncate">{rejection.reason}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Student Profile Disclaimer for Unverified Students
+const StudentProfileDisclaimer = ({ student, onClose }) => {
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-lg w-full">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-amber-800 flex items-center gap-2">
+              <AlertTriangle className="text-amber-500" size={24} />
+              Profile Verification Required
+            </h3>
+            <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+              <X size={24} />
+            </button>
+          </div>
+          
+          <div className="mb-6">
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
+              <p className="text-sm text-amber-800 mb-2">
+                <strong>Hello {student?.name || 'Student'},</strong>
+              </p>
+              <p className="text-sm text-amber-700">
+                Your profile is currently <strong>not verified</strong> by the TPO. This means you may not be eligible for placement opportunities until verification is complete.
+              </p>
+            </div>
+
+            {student?.rejected && student?.rejectionReason && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
+                <h4 className="font-semibold text-red-800 mb-2">Previous Rejection Reason:</h4>
+                <p className="text-sm text-red-700">{student.rejectionReason}</p>
+                {student.rejectedAt && (
+                  <p className="text-xs text-red-600 mt-2">
+                    Rejected on: {new Date(student.rejectedAt).toLocaleString()}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <h4 className="font-semibold text-gray-800">To complete verification, please ensure:</h4>
+              <ul className="text-sm text-gray-600 space-y-2 ml-4">
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  All profile information is complete and accurate
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  Valid resume has been uploaded
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  CGPA and academic records are correct
+                </li>
+                <li className="flex items-start gap-2">
+                  <CheckCircle className="text-green-500 mt-0.5 flex-shrink-0" size={16} />
+                  GitHub and LinkedIn profiles are properly linked
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+            >
+              I Understand
+            </button>
+            <button
+              onClick={() => {
+                onClose();
+                // Could navigate to profile edit page
+                // navigate('/profile/edit');
+              }}
+              className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            >
+              Update Profile
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Rejection Modal with Remarks
+const RejectionModal = ({ student, onClose, onReject }) => {
+  const [reason, setReason] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!reason.trim()) {
+      alert('Please provide a reason for rejection');
+      return;
+    }
+    
+    setIsSubmitting(true);
+    await onReject(student.firebaseUid, reason.trim());
+    setIsSubmitting(false);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-md w-full">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Reject Student Verification</h3>
+            <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
+              <XCircle size={24} />
+            </button>
+          </div>
+          
+          <div className="mb-4">
+            <p className="text-sm text-gray-600 mb-2">
+              You are about to reject the verification for <strong>{student.name}</strong>
+            </p>
+            <p className="text-sm text-gray-500">
+              Please provide a reason that will help the student understand what needs to be corrected.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit}>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Reason for Rejection *
+              </label>
+              <textarea
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                rows="4"
+                placeholder="e.g., Profile information incomplete, CGPA verification required, Invalid documents uploaded..."
+                required
+              />
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
+                disabled={isSubmitting || !reason.trim()}
+              >
+                {isSubmitting ? 'Rejecting...' : 'Reject Student'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
     </div>
   );
 };
@@ -159,18 +357,29 @@ const Sidebar = ({ collapsed, setCollapsed, currentRoute, setCurrentRoute, onLog
 };
 
 // Dashboard Overview Component
-const DashboardOverview = () => {
-  const stats = [
-    { label: 'Total Students', value: '245', change: '+12%', icon: Users, color: 'blue' },
-    { label: 'Verified Students', value: '198', change: '+8%', icon: CheckCircle, color: 'green' },
-    { label: 'Active Jobs', value: '24', change: '+5%', icon: Briefcase, color: 'purple' },
-    { label: 'Placement Rate', value: '78%', change: '+3%', icon: TrendingUp, color: 'orange' },
+const DashboardOverview = ({ placementStats = {}, rejectionStats = {} }) => {
+  const stats = placementStats.stats || { totalStudents: 0, placedStudents: 0, inProcessStudents: 0, notPlacedStudents: 0 };
+  const students = placementStats.students || [];
+  
+  // Count verified students
+  const verifiedStudents = students.filter(s => s.verified).length;
+  
+  // Calculate placement rate
+  const placementRate = stats.totalStudents > 0 
+    ? Math.round((stats.placedStudents / stats.totalStudents) * 100) 
+    : 0;
+
+  const dashboardStats = [
+    { label: 'Total Students', value: stats.totalStudents.toString(), change: '', icon: Users, color: 'blue' },
+    { label: 'Verified Students', value: verifiedStudents.toString(), change: '', icon: CheckCircle, color: 'green' },
+    { label: 'Students Placed', value: stats.placedStudents.toString(), change: '', icon: Briefcase, color: 'purple' },
+    { label: 'Placement Rate', value: `${placementRate}%`, change: '', icon: TrendingUp, color: 'orange' },
   ];
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, idx) => {
+        {dashboardStats.map((stat, idx) => {
           const Icon = stat.icon;
           return (
             <div key={idx} className="bg-white rounded-xl shadow-md p-6 border border-gray-100">
@@ -178,10 +387,12 @@ const DashboardOverview = () => {
                 <div>
                   <p className="text-gray-600 text-sm mb-1">{stat.label}</p>
                   <h3 className="text-3xl font-bold text-gray-800">{stat.value}</h3>
-                  <p className="text-green-600 text-sm mt-2 flex items-center gap-1">
-                    <TrendingUp size={14} />
-                    {stat.change}
-                  </p>
+                  {stat.change && (
+                    <p className="text-green-600 text-sm mt-2 flex items-center gap-1">
+                      <TrendingUp size={14} />
+                      {stat.change}
+                    </p>
+                  )}
                 </div>
                 <div className={`p-3 bg-${stat.color}-100 rounded-lg`}>
                   <Icon size={24} className={`text-${stat.color}-600`} />
@@ -210,19 +421,32 @@ const DashboardOverview = () => {
           <div className="space-y-3">
             <div className="flex items-center justify-between p-3 bg-yellow-50 rounded-lg">
               <span className="text-sm text-gray-700">Students awaiting verification</span>
-              <span className="bg-yellow-500 text-white px-3 py-1 rounded-full text-xs font-semibold">5</span>
+              <span className="bg-yellow-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                {students.filter(s => s.pendingVerification).length}
+              </span>
             </div>
             <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
-              <span className="text-sm text-gray-700">Jobs awaiting approval</span>
-              <span className="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-semibold">3</span>
+              <span className="text-sm text-gray-700">Students in process</span>
+              <span className="bg-blue-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                {stats.inProcessStudents}
+              </span>
             </div>
             <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
-              <span className="text-sm text-gray-700">Upcoming interviews</span>
-              <span className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-semibold">8</span>
+              <span className="text-sm text-gray-700">Students not placed</span>
+              <span className="bg-green-500 text-white px-3 py-1 rounded-full text-xs font-semibold">
+                {stats.notPlacedStudents}
+              </span>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Add Rejection Statistics if data is available */}
+      {Object.keys(rejectionStats).length > 0 && (
+        <div className="mt-6">
+          <RejectionStatistics rejectionStats={rejectionStats} />
+        </div>
+      )}
     </div>
   );
 };
@@ -272,88 +496,114 @@ const StudentDetailModal = ({ student, onClose, onApprove, onReject }) => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-gray-500">Full Name</p>
-              <p className="font-semibold text-gray-900">{student.name}</p>
+              <p className="font-semibold text-gray-900">{student.name || 'Not provided'}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">Email</p>
               <p className="font-semibold text-gray-900 flex items-center gap-2">
                 <Mail size={16} className="text-gray-400" />
-                {student.email}
+                {student.email || 'Not provided'}
               </p>
             </div>
             <div>
               <p className="text-sm text-gray-500">Branch</p>
-              <p className="font-semibold text-gray-900">{student.branch}</p>
+              <p className="font-semibold text-gray-900">{student.branch || 'Not specified'}</p>
             </div>
             <div>
               <p className="text-sm text-gray-500">Graduation Year</p>
-              <p className="font-semibold text-gray-900">{student.year}</p>
+              <p className="font-semibold text-gray-900">{student.year || 'Not specified'}</p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">GPA</p>
+              <p className="text-sm text-gray-500">CGPA</p>
               <p className="font-semibold text-gray-900 flex items-center gap-2">
                 <Award size={16} className="text-yellow-500" />
-                {student.gpa} / 10
+                {student.cgpa || 'Not provided'} / 10
               </p>
             </div>
             <div>
-              <p className="text-sm text-gray-500">Phone</p>
-              <p className="font-semibold text-gray-900">{student.phone}</p>
+              <p className="text-sm text-gray-500">University</p>
+              <p className="font-semibold text-gray-900">{student.university || 'Not specified'}</p>
             </div>
           </div>
 
-          {/* Skills */}
+          {/* Skills from Resume */}
           <div>
             <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
               <Code size={16} />
-              Skills
+              Resume Skills
             </p>
             <div className="flex flex-wrap gap-2">
-              {student.skills && student.skills.length > 0 ? (
-                student.skills.map((skill, idx) => (
+              {student.resumeSkills && student.resumeSkills.length > 0 ? (
+                student.resumeSkills.map((skill, idx) => (
                   <Badge key={idx}>{skill}</Badge>
                 ))
               ) : (
-                <div className="text-sm text-gray-500">No skills listed</div>
+                <div className="text-sm text-gray-500">No skills from resume</div>
               )}
             </div>
           </div>
 
-          {/* Projects */}
+          {/* Interests from Resume */}
           <div>
             <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
               <Target size={16} />
-              Projects
+              Resume Interests
             </p>
-            <ul className="list-disc list-inside space-y-1">
-              {student.projects && student.projects.length > 0 ? (
-                student.projects.map((project, idx) => (
-                  <li key={idx} className="text-gray-700">{project}</li>
+            <div className="flex flex-wrap gap-2">
+              {student.resumeInterests && student.resumeInterests.length > 0 ? (
+                student.resumeInterests.map((interest, idx) => (
+                  <Badge key={idx} variant="default">{interest}</Badge>
                 ))
               ) : (
-                <li className="text-sm text-gray-500">No projects listed</li>
+                <div className="text-sm text-gray-500">No interests from resume</div>
               )}
-            </ul>
+            </div>
           </div>
 
-          {/* Certifications */}
+          {/* GitHub and LinkedIn */}
           <div>
             <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
-              <Award size={16} />
-              Certifications
+              <User size={16} />
+              Social Profiles
             </p>
-            <ul className="list-disc list-inside space-y-1">
-              {student.certifications && student.certifications.length > 0 ? (
-                student.certifications.map((cert, idx) => (
-                  <li key={idx} className="text-gray-700">{cert}</li>
-                ))
-              ) : (
-                <li className="text-sm text-gray-500">No certifications listed</li>
-              )}
-            </ul>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs text-gray-500">GitHub ID</p>
+                <p className="font-medium text-gray-800">{student.githubId || 'Not provided'}</p>
+              </div>
+              <div>
+                <p className="text-xs text-gray-500">LinkedIn ID</p>
+                <p className="font-medium text-gray-800">{student.linkedInId || 'Not provided'}</p>
+              </div>
+            </div>
           </div>
 
-          {/* Resume and Socials */}
+          {/* Placement Status */}
+          <div>
+            <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
+              <Briefcase size={16} />
+              Placement Status
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs text-gray-500">Status</p>
+                <Badge variant={
+                  student.placementStatus === 'Placed' ? 'approved' :
+                  student.placementStatus === 'In Process' ? 'pending' : 'default'
+                }>
+                  {student.placementStatus || 'Not Placed'}
+                </Badge>
+              </div>
+              {student.placedCompany && (
+                <div>
+                  <p className="text-xs text-gray-500">Company</p>
+                  <p className="font-medium text-gray-800">{student.placedCompany}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Resume */}
           <div>
             <p className="text-sm text-gray-500 mb-2 flex items-center gap-2">
               <FileText size={16} />
@@ -372,25 +622,6 @@ const StudentDetailModal = ({ student, onClose, onApprove, onReject }) => {
             ) : (
               <div className="text-sm text-gray-500">No resume uploaded</div>
             )}
-
-            <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <p className="text-sm text-gray-500">LinkedIn</p>
-                {student.linkedInId ? (
-                  <a href={`https://www.linkedin.com/in/${student.linkedInId}`} target="_blank" rel="noreferrer" className="text-blue-600">{student.linkedInId}</a>
-                ) : (
-                  <div className="text-sm text-gray-500">Not provided</div>
-                )}
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">GitHub</p>
-                {student.githubId ? (
-                  <a href={`https://github.com/${student.githubId}`} target="_blank" rel="noreferrer" className="text-blue-600">{student.githubId}</a>
-                ) : (
-                  <div className="text-sm text-gray-500">Not provided</div>
-                )}
-              </div>
-            </div>
           </div>
 
           {/* Verification status & Actions */}
@@ -409,7 +640,7 @@ const StudentDetailModal = ({ student, onClose, onApprove, onReject }) => {
               <div className="text-xs text-gray-400 mt-1">Requested on: {new Date(student.verificationRequestedAt).toLocaleString()}</div>
             )}
 
-            {student.pendingVerification && (
+            {!student.verified && !student.rejected && (
               <div className="flex gap-3 pt-4 border-t">
                 <button
                   onClick={() => onApprove(student.firebaseUid)}
@@ -419,7 +650,7 @@ const StudentDetailModal = ({ student, onClose, onApprove, onReject }) => {
                   Approve Student
                 </button>
                 <button
-                  onClick={() => onReject(student.firebaseUid)}
+                  onClick={() => onReject(student)}
                   className="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
                 >
                   <XCircle size={20} />
@@ -440,170 +671,9 @@ const StudentDetailModal = ({ student, onClose, onApprove, onReject }) => {
   );
 };
 
-// Job Detail Modal
-const JobDetailModal = ({ job, jobs, setJobs, onClose, onApprove, onReject}) => {
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 p-4">
-      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center">
-          <h3 className="text-xl font-bold text-gray-900">Job Posting Details</h3>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-700">
-            <XCircle size={24} />
-          </button>
-        </div>
 
-        <div className="p-6 space-y-6">
-          {/* Basic Info */}
-          <div>
-            <h4 className="text-2xl font-bold text-gray-900 mb-2">{job.title}</h4>
-            <p className="text-lg text-gray-600 flex items-center gap-2">
-              <Briefcase size={20} />
-              {job.company}
-            </p>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex items-center gap-2 text-gray-700">
-              <MapPin size={18} className="text-gray-400" />
-              <span>{job.location}</span>
-            </div>
-            <div className="flex items-center gap-2 text-gray-700">
-              <DollarSign size={18} className="text-gray-400" />
-              <span>{job.salary}</span>
-            </div>
-            <div className="flex items-center gap-2 text-gray-700">
-              <Calendar size={18} className="text-gray-400" />
-              <span>Posted: {new Date(job.postedOn).toLocaleDateString()}</span>
-            </div>
-            <div className="flex items-center gap-2 text-gray-700">
-              <Award size={18} className="text-gray-400" />
-              <span>{job.experience}</span>
-            </div>
-          </div>
 
-          {/* Description */}
-          <div>
-            <p className="text-sm text-gray-500 mb-2 font-semibold">Job Description</p>
-            <p className="text-gray-700 leading-relaxed">{job.description}</p>
-          </div>
-
-          {/* Skills */}
-          <div>
-            <p className="text-sm text-gray-500 mb-2 font-semibold flex items-center gap-2">
-              <Target size={16} className="text-red-500" />
-              Mandatory Skills
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {job.mandatorySkills.map((skill, idx) => (
-                <Badge key={idx} variant="default">{skill}</Badge>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-sm text-gray-500 mb-2 font-semibold flex items-center gap-2">
-              <Target size={16} className="text-blue-500" />
-              Important Skills
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {job.importantSkills.map((skill, idx) => (
-                <Badge key={idx}>{skill}</Badge>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-sm text-gray-500 mb-2 font-semibold flex items-center gap-2">
-              <Target size={16} className="text-green-500" />
-              Nice to Have Skills
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {job.niceToHaveSkills.map((skill, idx) => (
-                <Badge key={idx}>{skill}</Badge>
-              ))}
-            </div>
-          </div>
-
-          {/* Additional Info */}
-          <div className="grid grid-cols-2 gap-4 pt-4 border-t">
-            <div>
-              <p className="text-sm text-gray-500">Job Type</p>
-              <p className="font-semibold text-gray-900">{job.type}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500">Openings</p>
-              <p className="font-semibold text-gray-900">{job.openings} positions</p>
-            </div>
-          </div>
-
-          {/* Eligibility Criteria */}
-<div className="pt-4 border-t">
-  <p className="text-sm text-gray-500 mb-2 font-semibold">Eligibility Criteria</p>
-  <div className="grid grid-cols-2 gap-4">
-    <div>
-      <label className="text-sm text-gray-600">Eligible Branches</label>
-      <select
-        multiple
-        className="w-full border border-gray-300 rounded-lg mt-1 p-2 focus:ring-2 focus:ring-blue-500"
-        onChange={(e) => {
-          const selected = Array.from(e.target.selectedOptions, o => o.value);
-          setJobs(jobs.map(j => 
-            j.id === job.id ? { ...j, eligibilityBranch: selected } : j
-          ));
-        }}
-      >
-        <option value="CSE">CSE</option>
-        <option value="IT">IT</option>
-        <option value="ECE">ECE</option>
-        <option value="MECH">MECH</option>
-        <option value="CIVIL">CIVIL</option>
-      </select>
-    </div>
-
-    <div>
-      <label className="text-sm text-gray-600">Eligible Years</label>
-      <select
-        multiple
-        className="w-full border border-gray-300 rounded-lg mt-1 p-2 focus:ring-2 focus:ring-blue-500"
-        onChange={(e) => {
-          const selected = Array.from(e.target.selectedOptions, o => parseInt(o.value));
-          setJobs(jobs.map(j => 
-            j.id === job.id ? { ...j, eligibilityYear: selected } : j
-          ));
-        }}
-      >
-        <option value="2024">2024</option>
-        <option value="2025">2025</option>
-        <option value="2026">2026</option>
-      </select>
-    </div>
-  </div>
-</div>
-
-          {/* Actions */}
-          {job.status === "pending" && (
-            <div className="flex gap-3 pt-4 border-t">
-              <button
-                onClick={() => onApprove(job.id)}
-                className="flex-1 bg-green-500 hover:bg-green-600 text-white px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
-              >
-                <CheckCircle size={20} />
-                Approve Job
-              </button>
-              <button
-                onClick={() => onReject(job.id)}
-                className="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
-              >
-                <XCircle size={20} />
-                Reject Job
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
 
 // Student Verification Component
 const StudentVerification = () => {
@@ -644,16 +714,17 @@ const StudentVerification = () => {
   const [filterBranch, setFilterBranch] = useState("all");
   const [filterYear, setFilterYear] = useState("all");
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const [rejectionStudent, setRejectionStudent] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const branches = [...new Set(students.map(s => s.branch))];
-  const years = [...new Set(students.map(s => s.year))];
+  const branches = [...new Set(students.map(s => s.branch).filter(Boolean))];
+  const years = [...new Set(students.map(s => s.year).filter(Boolean))];
 
   const filteredStudents = students.filter(student => {
-    const matchesSearch = student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         student.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = (student.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (student.email || '').toLowerCase().includes(searchTerm.toLowerCase());
     const matchesBranch = filterBranch === "all" || student.branch === filterBranch;
-    const matchesYear = filterYear === "all" || student.year.toString() === filterYear;
+    const matchesYear = filterYear === "all" || student.year?.toString() === filterYear;
     return matchesSearch && matchesBranch && matchesYear;
   });
 
@@ -684,31 +755,36 @@ const StudentVerification = () => {
     }
   };
 
-  const handleReject = (studentFirebaseUid) => {
+  const handleReject = async (studentFirebaseUid, reason) => {
     if (!tpoId) {
       setToast({ message: 'TPO not found', type: 'error' });
       return;
     }
-    (async () => {
-      try {
-        const res = await fetch(`http://localhost:8000/api/tpos/${tpoId}/reject-verification`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ studentUid: studentFirebaseUid, reason: 'Rejected by TPO' })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setToast({ message: data.error || 'Failed to reject student', type: 'error' });
-          return;
-        }
-        setStudents(prev => prev.map(s => s.firebaseUid === studentFirebaseUid ? { ...s, status: 'rejected', pendingVerification: false, rejected: true } : s));
-        setSelectedStudent(null);
-        setToast({ message: 'Student rejected', type: 'error' });
-      } catch (err) {
-        console.error(err);
-        setToast({ message: 'Network error during rejection', type: 'error' });
+    try {
+      const res = await fetch(`http://localhost:8000/api/tpos/${tpoId}/reject-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentUid: studentFirebaseUid, reason: reason || 'Rejected by TPO' })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast({ message: data.error || 'Failed to reject student', type: 'error' });
+        return;
       }
-    })();
+      setStudents(prev => prev.map(s => s.firebaseUid === studentFirebaseUid ? { 
+        ...s, 
+        verified: false, 
+        pendingVerification: false, 
+        rejected: true,
+        rejectionReason: reason,
+        rejectedAt: new Date().toISOString()
+      } : s));
+      setSelectedStudent(null);
+      setToast({ message: 'Student rejected with reason provided', type: 'error' });
+    } catch (err) {
+      console.error(err);
+      setToast({ message: 'Network error during rejection', type: 'error' });
+    }
   };
 
   const stats = {
@@ -866,6 +942,18 @@ const StudentVerification = () => {
           student={selectedStudent}
           onClose={() => setSelectedStudent(null)}
           onApprove={handleApprove}
+          onReject={(student) => {
+            setRejectionStudent(student);
+            setSelectedStudent(null);
+          }}
+        />
+      )}
+
+      {/* Rejection Modal */}
+      {rejectionStudent && (
+        <RejectionModal
+          student={rejectionStudent}
+          onClose={() => setRejectionStudent(null)}
           onReject={handleReject}
         />
       )}
@@ -877,114 +965,298 @@ const StudentVerification = () => {
 };
 
 // Job Verification Component
+// Job Detail Modal Component
+const JobDetailModal = ({ job, onClose }) => {
+  if (!job) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xl font-semibold text-gray-800">Job Details</h3>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <X size={24} />
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <h4 className="font-semibold text-lg text-gray-900">{job.title}</h4>
+              <p className="text-gray-600">{job.recruiter?.companyName}</p>
+              <p className="text-sm text-gray-500">Contact: {job.recruiter?.email}</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <span className="text-sm font-medium text-gray-500">Location:</span>
+                <p className="text-gray-800">{job.location || 'Not specified'}</p>
+              </div>
+              <div>
+                <span className="text-sm font-medium text-gray-500">Salary Range:</span>
+                <p className="text-gray-800">{job.salaryRange || 'Not specified'}</p>
+              </div>
+              <div>
+                <span className="text-sm font-medium text-gray-500">Employment Type:</span>
+                <p className="text-gray-800">{job.employmentType || 'Not specified'}</p>
+              </div>
+              <div>
+                <span className="text-sm font-medium text-gray-500">Posted Date:</span>
+                <p className="text-gray-800">{new Date(job.createdAt).toLocaleDateString()}</p>
+              </div>
+            </div>
+
+            {job.description && (
+              <div>
+                <span className="text-sm font-medium text-gray-500">Job Description:</span>
+                <p className="text-gray-800 mt-1 whitespace-pre-wrap">{job.description}</p>
+              </div>
+            )}
+
+            {job.skillsRequired && job.skillsRequired.length > 0 && (
+              <div>
+                <span className="text-sm font-medium text-gray-500">Required Skills:</span>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {job.skillsRequired.map((skill, idx) => (
+                    <span key={idx} className="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {job.interestsRequired && job.interestsRequired.length > 0 && (
+              <div>
+                <span className="text-sm font-medium text-gray-500">Relevant Interests:</span>
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {job.interestsRequired.map((interest, idx) => (
+                    <span key={idx} className="px-3 py-1 bg-green-100 text-green-800 text-sm rounded-full">
+                      {interest}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {job.branch && (
+              <div>
+                <span className="text-sm font-medium text-gray-500">Target Branch:</span>
+                <p className="text-gray-800">{job.branch}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 pt-4 border-t">
+            <button
+              onClick={onClose}
+              className="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Job Rejection Modal Component
+const JobRejectionModal = ({ job, onClose, onReject }) => {
+  const [reason, setReason] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (reason.trim().length < 10) {
+      alert('Rejection reason must be at least 10 characters long');
+      return;
+    }
+    
+    setIsSubmitting(true);
+    try {
+      await onReject(job._id, reason.trim());
+      onClose();
+    } catch (error) {
+      console.error('Rejection error:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-xl max-w-lg w-full">
+        <div className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-red-800 flex items-center gap-2">
+              <XCircle className="text-red-500" size={24} />
+              Reject Job Posting
+            </h3>
+            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+              <X size={24} />
+            </button>
+          </div>
+
+          <div className="mb-4">
+            <h4 className="font-medium text-gray-800 mb-2">{job.title}</h4>
+            <p className="text-sm text-gray-600">Company: {job.recruiter?.companyName}</p>
+          </div>
+
+          <form onSubmit={handleSubmit}>
+            <div className="mb-4">
+              <label htmlFor="rejectionReason" className="block text-sm font-medium text-gray-700 mb-2">
+                Reason for Rejection <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                id="rejectionReason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500"
+                rows="4"
+                placeholder="Please provide a detailed reason for rejecting this job posting (minimum 10 characters)..."
+                required
+                minLength="10"
+                maxLength="500"
+              />
+              <div className="text-xs text-gray-500 mt-1">
+                {reason.length}/500 characters (minimum 10 required)
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
+                disabled={isSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50"
+                disabled={isSubmitting || reason.trim().length < 10}
+              >
+                {isSubmitting ? 'Rejecting...' : 'Reject Job'}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const JobVerification = () => {
   const { user } = useAuth();
-  const [jobs, setJobs] = useState([]);
-  const [univJobs, setUnivJobs] = useState([]);
-  const [univRecruiters, setUnivRecruiters] = useState([]);
+  const [allJobs, setAllJobs] = useState([]);
+  const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedJob, setSelectedJob] = useState(null);
+  const [showRejectionModal, setShowRejectionModal] = useState(false);
   const [toast, setToast] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchJobs = async () => {
+    if (!user || !user.uid) return;
+    
+    setLoading(true);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch(`http://localhost:8000/api/tpos/${user.uid}/jobs`, {
+        headers: {
+          'Authorization': `Bearer ${idToken}`,
+        },
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setAllJobs(data.jobs || []);
+        setStats(data.stats || { total: 0, pending: 0, approved: 0, rejected: 0 });
+      } else {
+        console.error('Failed to load jobs:', response.status);
+        setToast({ message: 'Failed to load jobs', type: 'error' });
+      }
+    } catch (err) {
+      console.error('Load jobs error:', err);
+      setToast({ message: 'Error loading jobs', type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    let mounted = true;
-    (async () => {
-      try {
-        if (!user || !user.uid) return;
-        const res = await fetch(`http://localhost:8000/api/jobs/pending/${user.uid}`);
-        if (!res.ok) {
-          console.error('Failed to load pending jobs', res.status);
-          return;
-        }
-        const data = await res.json();
-        if (!mounted) return;
-        setJobs(data.jobs || []);
-      } catch (err) {
-        console.error('load pending jobs error', err);
-      }
-    })();
-    // also fetch approved jobs visible to this university
-    (async () => {
-      try {
-        if (!user || !user.uid) return;
-        const res2 = await fetch(`http://localhost:8000/api/jobs/university/${user.uid}`);
-        if (!res2.ok) {
-          console.warn('Failed to load university jobs', res2.status);
-        } else {
-          const data2 = await res2.json();
-          if (mounted) setUnivJobs(data2.jobs || []);
-        }
-      } catch (err) {
-        console.error('load university jobs error', err);
-      }
-    })();
-    // fetch recruiters for this university
-    (async () => {
-      try {
-        if (!user || !user.uid) return;
-        const r = await fetch(`http://localhost:8000/api/recruiters/university/${user.uid}`);
-        if (!r.ok) {
-          console.warn('Failed to load university recruiters', r.status);
-        } else {
-          const data = await r.json();
-          if (mounted) setUnivRecruiters(data.recruiters || []);
-        }
-      } catch (err) {
-        console.error('load university recruiters error', err);
-      }
-    })();
-    return () => { mounted = false };
+    fetchJobs();
   }, [user]);
 
-  const filteredJobs = jobs.filter(job => {
-    const title = (job.title || '').toString();
-    const companyName = (job.company || (job.recruiter && job.recruiter.company) || '').toString();
-    const matchesSearch = title.toLowerCase().includes(searchTerm.toLowerCase()) || companyName.toLowerCase().includes(searchTerm.toLowerCase());
-    const jobStatus = job.status || (job.pendingApproval ? 'pending' : (job.verified ? 'approved' : (job.rejectionReason ? 'rejected' : 'unknown')));
-    const matchesTab = activeTab === "all" || jobStatus === activeTab;
-    return matchesSearch && matchesTab;
-  });
+  const getJobStatus = (job) => {
+    if (job.pendingApproval) return 'pending';
+    if (job.verified && !job.rejectionReason) return 'approved';
+    if (job.rejectionReason) return 'rejected';
+    return 'unknown';
+  };
 
-  const filteredUnivJobs = univJobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         (job.recruiter && job.recruiter.company && job.recruiter.company.toLowerCase().includes(searchTerm.toLowerCase()));
-    return matchesSearch;
+  const filteredJobs = allJobs.filter(job => {
+    const title = (job.title || '').toLowerCase();
+    const companyName = (job.recruiter?.companyName || '').toLowerCase();
+    const matchesSearch = title.includes(searchTerm.toLowerCase()) || 
+                         companyName.includes(searchTerm.toLowerCase());
+    
+    const jobStatus = getJobStatus(job);
+    const matchesTab = activeTab === "all" || jobStatus === activeTab;
+    
+    return matchesSearch && matchesTab;
   });
 
   const handleApprove = async (jobId) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/jobs/${jobId}/approve`, { method: 'POST' });
-      if (!res.ok) throw new Error('approve failed');
-      const data = await res.json();
-      setJobs(prev => prev.map(j => ((j.id === jobId || j._id === jobId) ? data.job : j)));
-      setSelectedJob(null);
-      setToast({ message: 'Job approved', type: 'success' });
+      const idToken = await user.getIdToken();
+      const response = await fetch(`http://localhost:8000/api/tpos/${user.uid}/jobs/${jobId}/approve`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (response.ok) {
+        setToast({ message: 'Job approved successfully!', type: 'success' });
+        fetchJobs(); // Refresh the jobs list
+      } else {
+        const error = await response.json();
+        setToast({ message: error.error || 'Failed to approve job', type: 'error' });
+      }
     } catch (err) {
-      console.error(err);
+      console.error('Approve error:', err);
       setToast({ message: 'Failed to approve job', type: 'error' });
     }
   };
 
-  const handleReject = async (jobId) => {
+  const handleReject = async (jobId, reason) => {
     try {
-      const res = await fetch(`http://localhost:8000/api/jobs/${jobId}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Not suitable' }) });
-      if (!res.ok) throw new Error('reject failed');
-      const data = await res.json();
-      setJobs(prev => prev.map(j => ((j.id === jobId || j._id === jobId) ? data.job : j)));
-      setSelectedJob(null);
-      setToast({ message: 'Job rejected', type: 'error' });
+      const idToken = await user.getIdToken();
+      const response = await fetch(`http://localhost:8000/api/tpos/${user.uid}/jobs/${jobId}/reject`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ reason }),
+      });
+      
+      if (response.ok) {
+        setToast({ message: 'Job rejected successfully!', type: 'success' });
+        fetchJobs(); // Refresh the jobs list
+      } else {
+        const error = await response.json();
+        setToast({ message: error.error || 'Failed to reject job', type: 'error' });
+      }
     } catch (err) {
-      console.error(err);
+      console.error('Reject error:', err);
       setToast({ message: 'Failed to reject job', type: 'error' });
     }
-  };
-
-  const stats = {
-    pending: jobs.filter(j => j.status === "pending").length,
-    approved: jobs.filter(j => j.status === "approved").length,
-    rejected: jobs.filter(j => j.status === "rejected").length,
-    companies: univRecruiters.length
   };
 
   return (
@@ -1041,7 +1313,7 @@ const JobVerification = () => {
       <div className="bg-white rounded-xl border shadow-sm">
         <div className="border-b">
           <div className="flex gap-2 p-2">
-            {["pending", "approved", "rejected", "companies"].map((tab) => (
+            {["pending", "approved", "rejected", "all"].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -1051,7 +1323,13 @@ const JobVerification = () => {
                     : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
-                {tab === 'companies' ? 'Companies' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                {tab.charAt(0).toUpperCase() + tab.slice(1)} 
+                <span className="ml-2 text-xs opacity-75">
+                  ({tab === 'all' ? allJobs.length : 
+                    tab === 'pending' ? stats.pending :
+                    tab === 'approved' ? stats.approved :
+                    stats.rejected})
+                </span>
               </button>
             ))}
           </div>
@@ -1072,247 +1350,258 @@ const JobVerification = () => {
         </div>
 
         {/* Job Cards */}
-        <div className="p-4 space-y-4">
-          {activeTab !== 'university' && activeTab !== 'companies' && filteredJobs.map((job) => {
-            const status = job.status || (job.pendingApproval ? 'pending' : (job.verified ? 'approved' : (job.rejectionReason ? 'rejected' : 'unknown')));
-            const displayStatus = (status && status.charAt ? status.charAt(0).toUpperCase() + status.slice(1) : String(status));
-            const companyName = job.company || (job.recruiter && job.recruiter.company) || job.recruiter?.name || '';
-            const key = job.id || job._id || companyName + '_' + (job.title || Math.random());
-            const mandatory = job.mandatorySkills || job.skillsRequired || [];
+        <div className="p-4">
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            </div>
+          ) : filteredJobs.length === 0 ? (
+            <div className="text-center py-12">
+              <Briefcase size={48} className="mx-auto text-gray-400 mb-4" />
+              <h3 className="text-lg font-medium text-gray-900 mb-2">No jobs found</h3>
+              <p className="text-gray-500">
+                {activeTab === 'pending' ? 'No jobs are currently pending verification.' :
+                 activeTab === 'approved' ? 'No jobs have been approved yet.' :
+                 activeTab === 'rejected' ? 'No jobs have been rejected yet.' :
+                 'No jobs match your search criteria.'}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {filteredJobs.map((job) => {
+                const status = getJobStatus(job);
+                const displayStatus = status.charAt(0).toUpperCase() + status.slice(1);
+                const companyName = job.recruiter?.companyName || 'Unknown Company';
 
-            return (
-              <div key={key} className="border rounded-lg p-5 hover:shadow-md transition-shadow">
-                <div className="flex justify-between items-start mb-3">
-                  <div className="flex-1">
-                    <h3 className="text-lg font-bold text-gray-900 mb-1">{job.title}</h3>
-                    <p className="text-gray-600 flex items-center gap-2">
-                      <Briefcase size={16} />
-                      {companyName}
-                    </p>
-                  </div>
-                  <Badge variant={status}>
-                    {displayStatus}
-                  </Badge>
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <MapPin size={16} className="text-gray-400" />
-                    {job.location || '-'}
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <DollarSign size={16} className="text-gray-400" />
-                    {job.salary || job.salaryRange || '-'}
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Calendar size={16} className="text-gray-400" />
-                    {job.postedOn ? new Date(job.postedOn).toLocaleDateString() : (job.createdAt ? new Date(job.createdAt).toLocaleDateString() : '-')}
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-600">
-                    <Award size={16} className="text-gray-400" />
-                    {job.openings || '-'} openings
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 mb-3">
-                  <p className="text-sm text-gray-500 font-medium">Key Skills:</p>
-                  <div className="flex flex-wrap gap-1">
-                    {mandatory.slice(0, 3).map((skill, idx) => (
-                      <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
-                        {skill}
-                      </span>
-                    ))}
-                    {mandatory.length > 3 && (
-                      <span className="text-xs text-gray-500">+{mandatory.length - 3} more</span>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setSelectedJob(job)}
-                  className="w-full bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Eye size={18} />
-                  View Full Details
-                </button>
-              </div>
-            );
-          })}
-
-          {/* Companies view: list recruiters who posted jobs for this university */}
-          {activeTab === 'companies' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {univRecruiters.map((rec) => (
-                <div key={rec._id} className="border rounded-lg p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-semibold text-lg">{rec.company || rec.name || 'Company'}</h4>
-                      <div className="text-sm text-gray-600">{rec.email}</div>
+                return (
+                  <div key={job._id} className="border rounded-lg p-5 hover:shadow-md transition-shadow">
+                    <div className="flex justify-between items-start mb-3">
+                      <div className="flex-1">
+                        <h3 className="text-lg font-bold text-gray-900 mb-1">{job.title}</h3>
+                        <p className="text-gray-600 flex items-center gap-2">
+                          <Briefcase size={16} />
+                          {companyName}
+                        </p>
+                        <p className="text-sm text-gray-500 mt-1">
+                          Contact: {job.recruiter?.email}
+                        </p>
+                      </div>
+                      <Badge variant={status}>
+                        {displayStatus}
+                      </Badge>
                     </div>
-                    <div className="text-sm text-gray-500">{rec.jobs?.length || 0} jobs</div>
-                  </div>
 
-                  <div className="mt-3 space-y-2">
-                    {(rec.jobs || []).slice(0,5).map(j => (
-                      <div key={j._id} className="flex items-center justify-between gap-3">
-                        <div>
-                          <div className="font-medium">{j.title}</div>
-                          <div className="text-xs text-gray-500">{j.verified ? 'Approved' : (j.pendingApproval ? 'Pending' : 'Not approved')}</div>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-4">
+                      <div className="flex items-center gap-2 text-sm text-gray-600">
+                        <MapPin size={16} className="text-gray-400" />
+                        {job.location || 'Not specified'}
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-gray-600">
+                        <DollarSign size={16} className="text-gray-400" />
+                        {job.salaryRange || 'Not specified'}
+                      </div>
+                      <div className="flex items-center gap-2 text-sm text-gray-600">
+                        <Calendar size={16} className="text-gray-400" />
+                        Posted: {new Date(job.createdAt).toLocaleDateString()}
+                      </div>
+                    </div>
+
+                    {job.skillsRequired && job.skillsRequired.length > 0 && (
+                      <div className="flex items-center gap-2 mb-4">
+                        <p className="text-sm text-gray-500 font-medium">Required Skills:</p>
+                        <div className="flex flex-wrap gap-1">
+                          {job.skillsRequired.slice(0, 5).map((skill, idx) => (
+                            <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
+                              {skill}
+                            </span>
+                          ))}
+                          {job.skillsRequired.length > 5 && (
+                            <span className="text-xs text-gray-500">+{job.skillsRequired.length - 5} more</span>
+                          )}
                         </div>
-                        {j.jobDescriptionFile && (
-                          <a href={j.jobDescriptionFile} target="_blank" rel="noreferrer" className="text-xs text-blue-600">PDF</a>
+                      </div>
+                    )}
+
+                    {job.description && (
+                      <div className="mb-4">
+                        <p className="text-sm text-gray-700 line-clamp-2">
+                          {job.description}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Rejection reason display */}
+                    {job.rejectionReason && (
+                      <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-800 font-medium mb-1">Rejection Reason:</p>
+                        <p className="text-sm text-red-700">{job.rejectionReason}</p>
+                        {job.rejectedAt && (
+                          <p className="text-xs text-red-600 mt-1">
+                            Rejected on: {new Date(job.rejectedAt).toLocaleString()}
+                          </p>
                         )}
                       </div>
-                    ))}
-                    {rec.jobs && rec.jobs.length > 5 && <div className="text-xs text-gray-500">+{rec.jobs.length - 5} more</div>}
+                    )}
+
+                    {/* Action buttons */}
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => setSelectedJob(job)}
+                        className="flex-1 bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
+                      >
+                        <Eye size={16} />
+                        View Details
+                      </button>
+                      
+                      {status === 'pending' && (
+                        <>
+                          <button
+                            onClick={() => handleApprove(job._id)}
+                            className="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-lg font-medium flex items-center gap-2 transition-colors"
+                          >
+                            <CheckCircle size={16} />
+                            Approve
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedJob(job);
+                              setShowRejectionModal(true);
+                            }}
+                            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2.5 rounded-lg font-medium flex items-center gap-2 transition-colors"
+                          >
+                            <XCircle size={16} />
+                            Reject
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* University-visible approved jobs (read-only list) */}
-          {activeTab === 'university' && filteredUnivJobs.map((job) => (
-            <div key={job._id} className="border rounded-lg p-5 hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start mb-3">
-                <div className="flex-1">
-                  <h3 className="text-lg font-bold text-gray-900 mb-1">{job.title}</h3>
-                  <p className="text-gray-600 flex items-center gap-2">
-                    <Briefcase size={16} />
-                    {job.recruiter?.company || job.recruiter?.name || 'Company'}
-                  </p>
-                </div>
-                <Badge variant={job.verified ? 'approved' : 'pending'}>
-                  {job.verified ? 'Approved' : 'Pending'}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <MapPin size={16} className="text-gray-400" />
-                  {job.location || '-'}
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <DollarSign size={16} className="text-gray-400" />
-                  {job.salaryRange || job.salary || '-'}
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Calendar size={16} className="text-gray-400" />
-                  {new Date(job.createdAt || job.postedOn).toLocaleDateString()}
-                </div>
-                <div className="flex items-center gap-2 text-sm text-gray-600">
-                  <Award size={16} className="text-gray-400" />
-                  {job.openings || '-'} openings
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 mb-3">
-                <p className="text-sm text-gray-500 font-medium">Key Skills:</p>
-                <div className="flex flex-wrap gap-1">
-                  {(job.skillsRequired || job.mandatorySkills || []).slice(0,3).map((skill, idx) => (
-                    <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <a href={job.jobDescriptionFile} target="_blank" rel="noreferrer" className="w-full inline-block bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg font-medium text-center">
-                View Job Description
-              </a>
-            </div>
-          ))}
-
-          {filteredJobs.length === 0 && (
-            <div className="text-center py-12 text-gray-500">
-              No job postings found matching your criteria
+                );
+              })}
             </div>
           )}
         </div>
       </div>
 
-      {/* Modal */}
-      {selectedJob && (
+      {/* Job Detail Modal */}
+      {selectedJob && !showRejectionModal && (
         <JobDetailModal
           job={selectedJob}
-          jobs={jobs}
-          setJobs={setJobs}
           onClose={() => setSelectedJob(null)}
-          onApprove={handleApprove}
+        />
+      )}
+
+      {/* Job Rejection Modal */}
+      {showRejectionModal && selectedJob && (
+        <JobRejectionModal
+          job={selectedJob}
+          onClose={() => {
+            setShowRejectionModal(false);
+            setSelectedJob(null);
+          }}
           onReject={handleReject}
         />
       )}
 
-      {/* Toast */}
+      {/* Toast Notifications */}
       {toast && <Toast {...toast} onClose={() => setToast(null)} />}
     </div>
   );
 };
 
 // Analytics Dashboard Component
-const AnalyticsDashboard = () => {
+const AnalyticsDashboard = ({ placementStats = {} }) => {
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+  
+  const stats = placementStats.stats || { totalStudents: 0, placedStudents: 0, inProcessStudents: 0, notPlacedStudents: 0 };
+  const branchStats = placementStats.branchStats || {};
+  const monthlyTrends = placementStats.monthlyTrends || [];
+
+  // Calculate placement rate
+  const placementRate = stats.totalStudents > 0 
+    ? Math.round((stats.placedStudents / stats.totalStudents) * 100) 
+    : 0;
+
+  // Transform branch stats for chart
+  const branchChartData = Object.entries(branchStats).map(([branch, data]) => ({
+    branch,
+    placed: data.placed || 0,
+    total: data.total || 0
+  }));
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Total Students Verified</p>
-          <h3 className="text-3xl font-bold text-gray-800">198</h3>
+          <p className="text-gray-600 text-sm mb-1">Total Students</p>
+          <h3 className="text-3xl font-bold text-gray-800">{stats.totalStudents}</h3>
         </div>
         <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Total Jobs Approved</p>
-          <h3 className="text-3xl font-bold text-gray-800">24</h3>
+          <p className="text-gray-600 text-sm mb-1">Students Placed</p>
+          <h3 className="text-3xl font-bold text-green-600">{stats.placedStudents}</h3>
         </div>
         <div className="bg-white rounded-xl shadow-md p-6">
-          <p className="text-gray-600 text-sm mb-1">Active Recruitment Drives</p>
-          <h3 className="text-3xl font-bold text-gray-800">8</h3>
+          <p className="text-gray-600 text-sm mb-1">In Process</p>
+          <h3 className="text-3xl font-bold text-yellow-600">{stats.inProcessStudents}</h3>
         </div>
         <div className="bg-white rounded-xl shadow-md p-6">
           <p className="text-gray-600 text-sm mb-1">Placement Rate</p>
-          <h3 className="text-3xl font-bold text-green-600">78%</h3>
+          <h3 className="text-3xl font-bold text-green-600">{placementRate}%</h3>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-md p-6">
-        <h3 className="text-lg font-semibold mb-4">Placement Trend Over Time</h3>
-        <ResponsiveContainer width="100%" height={300}>
-          <LineChart data={PLACEMENT_TREND}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="month" />
-            <YAxis />
-            <RechartsTooltip />
-            <Legend />
-            <Line type="monotone" dataKey="placements" stroke="#3b82f6" strokeWidth={2} />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+      {monthlyTrends.length > 0 && (
+        <div className="bg-white rounded-xl shadow-md p-6">
+          <h3 className="text-lg font-semibold mb-4">Placement Trend Over Time</h3>
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={monthlyTrends}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="month" />
+              <YAxis />
+              <RechartsTooltip />
+              <Legend />
+              <Line type="monotone" dataKey="placements" stroke="#3b82f6" strokeWidth={2} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      )}
 
-      <div className="bg-white rounded-xl shadow-md p-6">
-        <h3 className="text-lg font-semibold mb-4">Branch-wise Placement Distribution</h3>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={BRANCH_DISTRIBUTION}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="branch" />
-            <YAxis />
-            <RechartsTooltip />
-            <Legend />
-            <Bar dataKey="placed" fill="#10b981" name="Placed" />
-            <Bar dataKey="total" fill="#e5e7eb" name="Total Students" />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      {branchChartData.length > 0 && (
+        <div className="bg-white rounded-xl shadow-md p-6">
+          <h3 className="text-lg font-semibold mb-4">Branch-wise Placement Distribution</h3>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={branchChartData}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="branch" />
+              <YAxis />
+              <RechartsTooltip />
+              <Legend />
+              <Bar dataKey="placed" fill="#10b981" name="Placed" />
+              <Bar dataKey="total" fill="#e5e7eb" name="Total Students" />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {branchChartData.length === 0 && monthlyTrends.length === 0 && (
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-8 text-center">
+          <BarChart3 className="mx-auto mb-4 text-gray-400" size={48} />
+          <h3 className="text-lg font-semibold text-gray-600 mb-2">No Analytics Data Available</h3>
+          <p className="text-gray-500">Add some student data to see placement analytics and trends.</p>
+        </div>
+      )}
     </div>
   );
 };
 
 // Student Placement Progress Component
-const StudentProgress = () => {
-  // const [students] = useState(DUMMY_STUDENTS); // Remove this line, use fetched students instead
+const StudentProgress = ({ studentsData = [], placementStats = {} }) => {
   const [filterBranch, setFilterBranch] = useState('all');
   const [filterYear, setFilterYear] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
 
+  const students = studentsData || [];
+  
   const filteredStudents = students.filter(student => {
     if (filterBranch !== 'all' && student.branch !== filterBranch) return false;
     if (filterYear !== 'all' && student.year !== parseInt(filterYear)) return false;
@@ -1320,8 +1609,9 @@ const StudentProgress = () => {
     return true;
   });
 
-  const branches = ['all', ...new Set(students.map(s => s.branch))];
-  const years = ['all', ...new Set(students.map(s => s.year))];
+  // Safely extract unique values with fallbacks
+  const branches = ['all', ...new Set(students.map(s => s.branch || 'Unknown').filter(Boolean))];
+  const years = ['all', ...new Set(students.map(s => s.year).filter(year => year !== undefined && year !== null))];
   const statuses = ['all', 'Placed', 'In Process', 'Not Placed'];
 
   return (
@@ -1384,35 +1674,50 @@ const StudentProgress = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {filteredStudents.map((student) => (
-                <tr key={student.id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 text-sm font-medium text-gray-800">{student.name}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{student.branch}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{student.year}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{student.cgpa}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{student.applied}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600">{student.shortlisted}</td>
-                  <td className="px-4 py-3">
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                      student.placementStatus === 'Placed' ? 'bg-green-100 text-green-700' :
-                      student.placementStatus === 'In Process' ? 'bg-yellow-100 text-yellow-700' :
-                      'bg-red-100 text-red-700'
-                    }`}>
-                      {student.placementStatus}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-gray-600">
-                    {student.company || '-'}
-                  </td>
-                </tr>
-              ))}
+              {filteredStudents.map((student, index) => {
+                const studentId = student._id || student.id || student.firebaseUid || index;
+                return (
+                  <tr key={studentId} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 text-sm font-medium text-gray-800">{student.name || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{student.branch || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{student.year || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{student.cgpa || 'N/A'}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{student.applied || 0}</td>
+                    <td className="px-4 py-3 text-sm text-gray-600">{student.shortlisted || 0}</td>
+                    <td className="px-4 py-3">
+                      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                        student.placementStatus === 'Placed' ? 'bg-green-100 text-green-700' :
+                        student.placementStatus === 'In Process' ? 'bg-yellow-100 text-yellow-700' :
+                        'bg-red-100 text-red-700'
+                      }`}>
+                        {student.placementStatus || 'Not Placed'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-gray-600">
+                      {student.placedCompany || student.company || '-'}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
         {filteredStudents.length === 0 && (
-          <div className="text-center py-8 text-gray-500">
-            No students found matching the selected filters.
+          <div className="text-center py-12">
+            {students.length === 0 ? (
+              <div>
+                <Users className="mx-auto mb-4 text-gray-400" size={48} />
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">No Student Data Available</h3>
+                <p className="text-gray-500">Students will appear here once they register and are verified by the TPO.</p>
+              </div>
+            ) : (
+              <div>
+                <Search className="mx-auto mb-4 text-gray-400" size={48} />
+                <h3 className="text-lg font-semibold text-gray-600 mb-2">No Students Found</h3>
+                <p className="text-gray-500">No students found matching the selected filters. Try adjusting your search criteria.</p>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1462,6 +1767,81 @@ const University = () => {
   const [currentRoute, setCurrentRoute] = useState('/dashboard');
   const { user, role, signOut } = useAuth();
   const navigate = useNavigate();
+  
+  // Global state for placement data
+  const [placementStats, setPlacementStats] = useState({
+    stats: { totalStudents: 0, placedStudents: 0, inProcessStudents: 0, notPlacedStudents: 0 },
+    branchStats: {},
+    monthlyTrends: [],
+    students: []
+  });
+  const [studentsData, setStudentsData] = useState([]);
+  const [rejectionStats, setRejectionStats] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Fetch placement data when user is available
+  useEffect(() => {
+    const fetchPlacementData = async () => {
+      if (!user || !user.uid) return;
+      
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Fetch placement statistics
+        const statsResponse = await fetch(`http://localhost:8000/api/tpos/${user.uid}/placement-stats`);
+        if (statsResponse.ok) {
+          const statsData = await statsResponse.json();
+          setPlacementStats(statsData);
+        } else {
+          console.warn('Failed to fetch placement stats');
+          // Set empty stats to prevent crashes
+          setPlacementStats({
+            stats: { totalStudents: 0, placedStudents: 0, inProcessStudents: 0, notPlacedStudents: 0 },
+            branchStats: {},
+            monthlyTrends: [],
+            students: []
+          });
+        }
+
+        // Fetch detailed student placement data
+        const studentsResponse = await fetch(`http://localhost:8000/api/tpos/${user.uid}/student-placement-data`);
+        if (studentsResponse.ok) {
+          const studentsList = await studentsResponse.json();
+          setStudentsData(studentsList);
+        } else {
+          console.warn('Failed to fetch students data');
+          setStudentsData([]);
+        }
+
+        // Fetch rejection statistics
+        const rejectionResponse = await fetch(`http://localhost:8000/api/tpos/${user.uid}/rejection-stats`);
+        if (rejectionResponse.ok) {
+          const rejectionData = await rejectionResponse.json();
+          setRejectionStats(rejectionData);
+        } else {
+          console.warn('Failed to fetch rejection stats');
+          setRejectionStats({});
+        }
+      } catch (err) {
+        console.error('Error fetching placement data:', err);
+        setError('Failed to load placement data. Please check your connection.');
+        // Set empty data to prevent crashes
+        setPlacementStats({
+          stats: { totalStudents: 0, placedStudents: 0, inProcessStudents: 0, notPlacedStudents: 0 },
+          branchStats: {},
+          monthlyTrends: [],
+          students: []
+        });
+        setStudentsData([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPlacementData();
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -1473,19 +1853,43 @@ const University = () => {
   };
 
   const renderContent = () => {
+    if (loading) {
+      return (
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        </div>
+      );
+    }
+
+    if (error) {
+      return (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
+          <XCircle className="mx-auto mb-4 text-red-500" size={48} />
+          <h3 className="text-lg font-semibold text-red-800 mb-2">Error Loading Data</h3>
+          <p className="text-red-600 mb-4">{error}</p>
+          <button 
+            onClick={() => window.location.reload()}
+            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg"
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+
     switch (currentRoute) {
       case '/dashboard':
-        return <DashboardOverview />;
+        return <DashboardOverview placementStats={placementStats} rejectionStats={rejectionStats} />;
       case '/verify/students':
         return <StudentVerification />;
       case '/verify/jobs':
         return <JobVerification />;
       case '/analytics':
-        return <AnalyticsDashboard />;
+        return <AnalyticsDashboard placementStats={placementStats} />;
       case '/students':
-        return <StudentProgress />;
+        return <StudentProgress studentsData={studentsData} placementStats={placementStats} />;
       default:
-        return <DashboardOverview />;
+        return <DashboardOverview placementStats={placementStats} />;
     }
   };
 

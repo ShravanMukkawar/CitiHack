@@ -84,30 +84,82 @@ const upload = multer({ storage });
 // Create or update student profile
 exports.createOrUpdateStudent = async (req, res) => {
   try {
-    const { firebaseUid, email, name, university, resumeSkills, resumeInterests, githubData, githubId, linkedInId } = req.body;
+    const { 
+      firebaseUid, 
+      email, 
+      name, 
+      phone,
+      university, 
+      branch, 
+      year, 
+      cgpa,
+      resumeSkills, 
+      resumeInterests, 
+      githubData, 
+      githubId, 
+      linkedInId 
+    } = req.body;
     // NOTE: resume uploads are handled by a separate endpoint (uploadResume/uploadResumeHandler).
     // This controller only creates/updates profile fields (githubId/linkedInId etc.).
 
     let student = await Student.findOne({ firebaseUid });
     if (student) {
+      // Check if key profile information has changed that requires re-verification
+      const profileChanged = 
+        student.name !== name || 
+        student.university !== university || 
+        student.branch !== branch || 
+        student.year !== year || 
+        student.cgpa !== cgpa ||
+        student.phone !== phone ||
+        JSON.stringify(student.resumeSkills) !== JSON.stringify(resumeSkills) ||
+        JSON.stringify(student.resumeInterests) !== JSON.stringify(resumeInterests);
+
       // Update existing student
       student.email = email;
       student.name = name;
+      student.phone = phone;
       student.university = university;
+      student.branch = branch;
+      student.year = year;
+      student.cgpa = cgpa;
       student.resumeSkills = resumeSkills;
       student.resumeInterests = resumeInterests;
       student.githubData = githubData;
       if (githubId) student.githubId = githubId;
       if (linkedInId) student.linkedInId = linkedInId;
+
+      // If profile information changed and student was previously verified, 
+      // set them as unverified and require re-verification
+      if (profileChanged && student.verified) {
+        student.verified = false;
+        student.pendingVerification = false;
+        student.rejected = false;
+        student.rejectionReason = undefined;
+        student.rejectedAt = undefined;
+        student.verificationRequestedAt = undefined;
+        console.log(`Student ${student.name} (${firebaseUid}) profile updated - verification reset`);
+      }
+
       await student.save();
-      return res.json({ message: 'Student updated', student });
+      return res.json({ 
+        message: profileChanged && student.verified === false ? 
+          'Student updated - verification required due to profile changes' : 
+          'Student updated', 
+        student,
+        requiresVerification: profileChanged && !student.verified
+      });
     } else {
       // Create new student
       student = new Student({
         firebaseUid,
         email,
         name,
+        phone,
         university,
+        branch,
+        year,
+        cgpa,
         resumeSkills,
         resumeInterests,
         githubData,
@@ -153,11 +205,33 @@ exports.uploadResumeHandler = async (req, res) => {
     if (firebaseUid) {
       const student = await Student.findOne({ firebaseUid });
       if (student) {
+        const resumeChanged = student.resumeFile !== resumePath;
+        
         if (githubId) student.githubId = githubId;
         if (linkedInId) student.linkedInId = linkedInId;
         student.resumeFile = resumePath;
+        
+        // If resume changed and student was previously verified, 
+        // set them as unverified and require re-verification
+        if (resumeChanged && student.verified) {
+          student.verified = false;
+          student.pendingVerification = false;
+          student.rejected = false;
+          student.rejectionReason = undefined;
+          student.rejectedAt = undefined;
+          student.verificationRequestedAt = undefined;
+          console.log(`Student ${student.name} (${firebaseUid}) resume updated - verification reset`);
+        }
+        
         await student.save();
-        return res.json({ message: 'Resume uploaded and student record updated', path: resumePath, student });
+        return res.json({ 
+          message: resumeChanged && student.verified === false ? 
+            'Resume uploaded - verification required due to resume change' : 
+            'Resume uploaded and student record updated', 
+          path: resumePath, 
+          student,
+          requiresVerification: resumeChanged && !student.verified
+        });
       }
     }
 
@@ -201,6 +275,12 @@ exports.requestVerification = async (req, res) => {
     const firebaseUid = req.params.id;
     const student = await Student.findOne({ firebaseUid });
     if (!student) return res.status(404).json({ error: 'Student not found' });
+    
+    // Log the request for tracking
+    if (student.rejected && student.rejectionReason) {
+      console.log(`Student ${student.name} (${firebaseUid}) re-requesting verification after rejection: ${student.rejectionReason}`);
+    }
+    
     // Clear any previous rejection when re-requesting
     student.pendingVerification = true;
     student.verified = false;
@@ -209,9 +289,48 @@ exports.requestVerification = async (req, res) => {
     student.rejectedAt = undefined;
     student.verificationRequestedAt = new Date();
     await student.save();
-    return res.json({ message: 'Verification requested', student });
+    
+    return res.json({ 
+      message: 'Verification requested successfully', 
+      student: {
+        firebaseUid: student.firebaseUid,
+        name: student.name,
+        email: student.email,
+        verified: student.verified,
+        pendingVerification: student.pendingVerification,
+        rejected: student.rejected,
+        verificationRequestedAt: student.verificationRequestedAt
+      }
+    });
   } catch (err) {
-    console.error(err);
+    console.error('requestVerification error:', err);
+    return res.status(500).json({ error: 'Server error during verification request' });
+  }
+};
+
+// Get student verification status and rejection details
+exports.getVerificationStatus = async (req, res) => {
+  try {
+    const firebaseUid = req.params.id;
+    const student = await Student.findOne({ firebaseUid });
+    if (!student) return res.status(404).json({ error: 'Student not found' });
+    
+    const verificationStatus = {
+      firebaseUid: student.firebaseUid,
+      name: student.name,
+      email: student.email,
+      verified: student.verified,
+      pendingVerification: student.pendingVerification,
+      rejected: student.rejected,
+      rejectionReason: student.rejectionReason,
+      rejectedAt: student.rejectedAt,
+      verificationRequestedAt: student.verificationRequestedAt,
+      canReapply: student.rejected // Students can reapply if they were rejected
+    };
+    
+    return res.json(verificationStatus);
+  } catch (err) {
+    console.error('getVerificationStatus error:', err);
     return res.status(500).json({ error: 'Server error' });
   }
 };
