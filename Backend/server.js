@@ -1,0 +1,48 @@
+require('dotenv').config();
+const express = require('express');
+const mongoose = require('mongoose');
+const morgan = require('morgan');
+const fs = require('fs');
+const path = require('path');
+
+const app = express();
+const cors = require('cors');
+const PORT = process.env.PORT || 8000;
+
+// Middleware
+app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+app.use(express.json());
+app.use(morgan('dev'));
+
+// Ensure uploads directory exists
+const uploadsDir = path.join(__dirname, 'uploads', 'resumes');
+fs.mkdirSync(uploadsDir, { recursive: true });
+
+// Student routes
+app.use('/api/students', require('./Routes/student'));
+// Recruiter routes
+app.use('/api/recruiters', require('./Routes/recruiter'));
+// University TPO routes
+app.use('/api/tpos', require('./Routes/tpo'));
+// Basic route
+app.get('/', (req, res) => {
+  res.send('Smart Recruiting Platform API');
+});
+app.use((req, res) => {
+  res.status(404).send('Not Found');
+});
+
+// MongoDB connection
+mongoose.connect(process.env.MONGO_URI, {
+
+})
+.then(() => {
+  console.log('MongoDB connected');
+  // Start server only after DB connection
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+})
+.catch((err) => {
+  console.error('MongoDB connection error:', err);
+});
