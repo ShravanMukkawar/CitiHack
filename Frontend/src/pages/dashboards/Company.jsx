@@ -334,14 +334,39 @@ const DashboardOverview = () => {
 const JobManagement = () => {
   const [jobs, setJobs] = useState([]);
   useEffect(() => {
-    fetch('http://localhost:5000/recruiter')
-      .then(res => res.json())
-      .then(data => setJobs(data.jobs || []));
+    // Load recruiter and their posted jobs by firebase UID
+    let mounted = true;
+    (async () => {
+      try {
+        if (!user || !user.uid) return;
+        const res = await fetch(`http://localhost:8000/api/recruiters/uid/${user.uid}`);
+        if (!res.ok) return;
+        const r = await res.json();
+        if (!mounted) return;
+        setJobs(r.jobPosts || []);
+      } catch (err) {
+        console.error('Failed to load recruiter jobs', err);
+      }
+    })();
+    return () => { mounted = false };
   }, []);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [showJobForm, setShowJobForm] = useState(false);
   const [toast, setToast] = useState(null);
+  const { user } = useAuth();
+
+  // Job form state
+  const [jobTitle, setJobTitle] = useState('');
+  const [jobDescription, setJobDescription] = useState('');
+  const [jobLocation, setJobLocation] = useState('');
+  const [jobSalary, setJobSalary] = useState('');
+  const [jobEmploymentType, setJobEmploymentType] = useState('Full-time');
+  const [jobBranch, setJobBranch] = useState('');
+  const [jobTargetUniversity, setJobTargetUniversity] = useState('');
+  const [jobSkills, setJobSkills] = useState(''); // comma separated
+  const [submitting, setSubmitting] = useState(false);
+  const [jobFile, setJobFile] = useState(null);
 
   const filteredJobs = jobs.filter(job => {
     const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -390,6 +415,125 @@ const JobManagement = () => {
         </button>
       </div>
 
+      {/* Job Form Modal */}
+      {showJobForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-40 p-4">
+          <div className="bg-white rounded-xl max-w-2xl w-full p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold">Post a New Job</h3>
+              <button onClick={() => setShowJobForm(false)} className="text-gray-500 hover:text-gray-700">Close</button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm text-gray-600">Job Title</label>
+                <input value={jobTitle} onChange={e => setJobTitle(e.target.value)} className="w-full mt-1 p-2 border rounded" />
+              </div>
+              <div>
+                <label className="block text-sm text-gray-600">Description</label>
+                <textarea value={jobDescription} onChange={e => setJobDescription(e.target.value)} className="w-full mt-1 p-2 border rounded" rows={4} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm text-gray-600">Branch (eligibility)</label>
+                  <input value={jobBranch} onChange={e => setJobBranch(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="e.g. Computer Science" />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-600">Target University (optional)</label>
+                  <input value={jobTargetUniversity} onChange={e => setJobTargetUniversity(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="e.g. IIT Bombay" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm text-gray-600">Location</label>
+                  <input value={jobLocation} onChange={e => setJobLocation(e.target.value)} className="w-full mt-1 p-2 border rounded" />
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-600">Salary Range</label>
+                  <input value={jobSalary} onChange={e => setJobSalary(e.target.value)} className="w-full mt-1 p-2 border rounded" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm text-gray-600">Employment Type</label>
+                  <select value={jobEmploymentType} onChange={e => setJobEmploymentType(e.target.value)} className="w-full mt-1 p-2 border rounded">
+                    <option>Full-time</option>
+                    <option>Part-time</option>
+                    <option>Internship</option>
+                    <option>Contract</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm text-gray-600">Skills (comma separated)</label>
+                  <input value={jobSkills} onChange={e => setJobSkills(e.target.value)} className="w-full mt-1 p-2 border rounded" placeholder="React,Node.js,SQL" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm text-gray-600">Job Description PDF (optional)</label>
+                <input type="file" accept="application/pdf" onChange={e => setJobFile(e.target.files[0])} className="w-full mt-1" />
+              </div>
+
+              <div className="flex gap-3 pt-4">
+                <button
+                  onClick={async () => {
+                    // Submit new job (multipart)
+                    if (!jobTitle) { setToast({ message: 'Title is required', type: 'error' }); return; }
+                    setSubmitting(true);
+                    try {
+                      // find recruiter by firebase uid
+                      const rRes = await fetch('http://localhost:8000/api/recruiters');
+                      const rData = await rRes.json();
+                      const recruiter = (rData || []).find(r => r.firebaseUid === (user && user.uid));
+                      if (!recruiter) {
+                        setToast({ message: 'Recruiter profile not found. Please create recruiter account.', type: 'error' });
+                        setSubmitting(false);
+                        return;
+                      }
+
+                      const formData = new FormData();
+                      formData.append('recruiterId', recruiter._id);
+                      formData.append('title', jobTitle);
+                      formData.append('description', jobDescription);
+                      formData.append('location', jobLocation);
+                      formData.append('salaryRange', jobSalary);
+                      formData.append('employmentType', jobEmploymentType);
+                      formData.append('branch', jobBranch);
+                      formData.append('targetUniversity', jobTargetUniversity);
+                      formData.append('skillsRequired', JSON.stringify(jobSkills ? jobSkills.split(',').map(s => s.trim()).filter(Boolean) : []));
+                      if (jobFile) formData.append('jobDescriptionFile', jobFile, jobFile.name);
+
+                      const res = await fetch('http://localhost:8000/api/jobs', {
+                        method: 'POST',
+                        body: formData
+                      });
+                      if (!res.ok) throw new Error('Failed to create job');
+                      const data = await res.json();
+                      // append returned job to local state
+                      setJobs(prev => [ ...(prev || []), data.job ]);
+                      setShowJobForm(false);
+                      setToast({ message: 'Job posted and pending university approval', type: 'success' });
+                    } catch (err) {
+                      console.error('post job error', err);
+                      setToast({ message: 'Error posting job', type: 'error' });
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
+                  disabled={submitting}
+                >
+                  {submitting ? 'Posting...' : 'Post Job & Request Approval'}
+                </button>
+                <button onClick={() => setShowJobForm(false)} className="bg-gray-200 px-4 py-2 rounded">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Filters */}
       <div className="bg-white rounded-xl border shadow-sm p-4">
         <div className="flex flex-col md:flex-row gap-4">
@@ -420,13 +564,13 @@ const JobManagement = () => {
       {/* Job Cards */}
       <div className="space-y-4">
         {filteredJobs.map((job) => (
-          <div key={job.id} className="bg-white rounded-xl border shadow-sm p-6 hover:shadow-md transition-shadow">
+          <div key={job._id || job.id} className="bg-white rounded-xl border shadow-sm p-6 hover:shadow-md transition-shadow">
             <div className="flex justify-between items-start mb-4">
               <div className="flex-1">
                 <h3 className="text-xl font-bold text-gray-900 mb-2">{job.title}</h3>
                 <p className="text-gray-600 flex items-center gap-2 mb-2">
                   <Building size={16} />
-                  {job.department} • {job.location}
+                  {job.company || job.department || ''} • {job.location}
                 </p>
                 <div className="flex items-center gap-4 text-sm text-gray-500 mb-3">
                   <div className="flex items-center gap-1">
@@ -444,16 +588,19 @@ const JobManagement = () => {
                 </div>
                 <p className="text-gray-700 mb-3">{job.description}</p>
                 <div className="flex flex-wrap gap-2">
-                  {job.mandatorySkills.slice(0, 3).map((skill, idx) => (
+                  {(job.mandatorySkills || job.skillsRequired || []).slice(0, 3).map((skill, idx) => (
                     <Badge key={idx}>{skill}</Badge>
                   ))}
-                  {job.mandatorySkills.length > 3 && (
-                    <span className="text-xs text-gray-500">+{job.mandatorySkills.length - 3} more</span>
+                  {((job.mandatorySkills || job.skillsRequired) && (job.mandatorySkills || job.skillsRequired).length > 3) && (
+                    <span className="text-xs text-gray-500">+{(job.mandatorySkills || job.skillsRequired).length - 3} more</span>
                   )}
                 </div>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <Badge variant={job.status}>{job.status}</Badge>
+                {/* derive status from backend fields */}
+                <Badge variant={job.pendingApproval ? 'pending' : (job.verified ? 'approved' : (job.rejectedAt ? 'rejected' : 'default'))}>
+                  {job.pendingApproval ? 'Pending' : (job.verified ? 'Approved' : (job.rejectedAt ? 'Rejected' : 'Unknown'))}
+                </Badge>
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleToggleStatus(job.id)}
@@ -470,6 +617,17 @@ const JobManagement = () => {
                 </div>
               </div>
             </div>
+            {job.jobDescriptionFile && (
+              <div className="mb-3">
+                <a href={job.jobDescriptionFile} target="_blank" rel="noreferrer" className="text-blue-600">Download Job Description (PDF)</a>
+              </div>
+            )}
+            {job.branch && (
+              <div className="mb-3 text-sm text-gray-600">Branch: <strong>{job.branch}</strong></div>
+            )}
+            {job.targetUniversity && (
+              <div className="mb-3 text-sm text-gray-600">Target University: <strong>{job.targetUniversity}</strong></div>
+            )}
             <div className="flex items-center justify-between pt-4 border-t">
               <div className="text-sm text-gray-500">
                 Posted: {new Date(job.postedDate).toLocaleDateString()}

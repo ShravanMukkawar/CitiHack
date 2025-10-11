@@ -20,6 +20,8 @@ const jobSchema = new mongoose.Schema({
   // Rejection info for TPO decisions
   rejectionReason: { type: String },
   rejectedAt: { type: Date },
+  // Optional URL to a job description PDF stored externally (Dropbox or local)
+  jobDescriptionFile: { type: String },
   createdAt: { type: Date, default: Date.now }
 });
 

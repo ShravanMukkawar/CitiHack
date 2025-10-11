@@ -17,6 +17,12 @@ app.use(morgan('dev'));
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, 'uploads', 'resumes');
 fs.mkdirSync(uploadsDir, { recursive: true });
+// ensure jobfiles uploads path
+const jobFilesDir = path.join(__dirname, 'uploads', 'jobfiles');
+fs.mkdirSync(jobFilesDir, { recursive: true });
+
+// serve uploaded job files when stored locally
+app.use('/uploads/jobfiles', express.static(jobFilesDir));
 
 // Student routes
 app.use('/api/students', require('./Routes/student'));

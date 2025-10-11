@@ -878,44 +878,113 @@ const StudentVerification = () => {
 
 // Job Verification Component
 const JobVerification = () => {
-  const [jobs, setJobs] = useState(mockJobs);
+  const { user } = useAuth();
+  const [jobs, setJobs] = useState([]);
+  const [univJobs, setUnivJobs] = useState([]);
+  const [univRecruiters, setUnivRecruiters] = useState([]);
   const [activeTab, setActiveTab] = useState("pending");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedJob, setSelectedJob] = useState(null);
   const [toast, setToast] = useState(null);
 
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        if (!user || !user.uid) return;
+        const res = await fetch(`http://localhost:8000/api/jobs/pending/${user.uid}`);
+        if (!res.ok) {
+          console.error('Failed to load pending jobs', res.status);
+          return;
+        }
+        const data = await res.json();
+        if (!mounted) return;
+        setJobs(data.jobs || []);
+      } catch (err) {
+        console.error('load pending jobs error', err);
+      }
+    })();
+    // also fetch approved jobs visible to this university
+    (async () => {
+      try {
+        if (!user || !user.uid) return;
+        const res2 = await fetch(`http://localhost:8000/api/jobs/university/${user.uid}`);
+        if (!res2.ok) {
+          console.warn('Failed to load university jobs', res2.status);
+        } else {
+          const data2 = await res2.json();
+          if (mounted) setUnivJobs(data2.jobs || []);
+        }
+      } catch (err) {
+        console.error('load university jobs error', err);
+      }
+    })();
+    // fetch recruiters for this university
+    (async () => {
+      try {
+        if (!user || !user.uid) return;
+        const r = await fetch(`http://localhost:8000/api/recruiters/university/${user.uid}`);
+        if (!r.ok) {
+          console.warn('Failed to load university recruiters', r.status);
+        } else {
+          const data = await r.json();
+          if (mounted) setUnivRecruiters(data.recruiters || []);
+        }
+      } catch (err) {
+        console.error('load university recruiters error', err);
+      }
+    })();
+    return () => { mounted = false };
+  }, [user]);
+
   const filteredJobs = jobs.filter(job => {
-    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         job.company.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesTab = activeTab === "all" || job.status === activeTab;
+    const title = (job.title || '').toString();
+    const companyName = (job.company || (job.recruiter && job.recruiter.company) || '').toString();
+    const matchesSearch = title.toLowerCase().includes(searchTerm.toLowerCase()) || companyName.toLowerCase().includes(searchTerm.toLowerCase());
+    const jobStatus = job.status || (job.pendingApproval ? 'pending' : (job.verified ? 'approved' : (job.rejectionReason ? 'rejected' : 'unknown')));
+    const matchesTab = activeTab === "all" || jobStatus === activeTab;
     return matchesSearch && matchesTab;
   });
 
-  const handleApprove = (id) => {
-   setJobs(jobs.map(j => 
-    j.id === id 
-      ? { 
-          ...j, 
-          status: "approved",
-          eligibilityBranch: ["CSE", "IT"], // dynamically set via a form later
-          eligibilityYear: [2024, 2025]
-        } 
-      : j
-  ));
-  setSelectedJob(null);
-  setToast({ message: "Job posting approved and eligibility applied!", type: "success" });
+  const filteredUnivJobs = univJobs.filter(job => {
+    const matchesSearch = job.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (job.recruiter && job.recruiter.company && job.recruiter.company.toLowerCase().includes(searchTerm.toLowerCase()));
+    return matchesSearch;
+  });
+
+  const handleApprove = async (jobId) => {
+    try {
+      const res = await fetch(`http://localhost:8000/api/jobs/${jobId}/approve`, { method: 'POST' });
+      if (!res.ok) throw new Error('approve failed');
+      const data = await res.json();
+      setJobs(prev => prev.map(j => ((j.id === jobId || j._id === jobId) ? data.job : j)));
+      setSelectedJob(null);
+      setToast({ message: 'Job approved', type: 'success' });
+    } catch (err) {
+      console.error(err);
+      setToast({ message: 'Failed to approve job', type: 'error' });
+    }
   };
 
-  const handleReject = (id) => {
-    setJobs(jobs.map(j => j.id === id ? { ...j, status: "rejected" } : j));
-    setSelectedJob(null);
-    setToast({ message: "Job posting rejected", type: "error" });
+  const handleReject = async (jobId) => {
+    try {
+      const res = await fetch(`http://localhost:8000/api/jobs/${jobId}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Not suitable' }) });
+      if (!res.ok) throw new Error('reject failed');
+      const data = await res.json();
+      setJobs(prev => prev.map(j => ((j.id === jobId || j._id === jobId) ? data.job : j)));
+      setSelectedJob(null);
+      setToast({ message: 'Job rejected', type: 'error' });
+    } catch (err) {
+      console.error(err);
+      setToast({ message: 'Failed to reject job', type: 'error' });
+    }
   };
 
   const stats = {
     pending: jobs.filter(j => j.status === "pending").length,
     approved: jobs.filter(j => j.status === "approved").length,
-    rejected: jobs.filter(j => j.status === "rejected").length
+    rejected: jobs.filter(j => j.status === "rejected").length,
+    companies: univRecruiters.length
   };
 
   return (
@@ -972,7 +1041,7 @@ const JobVerification = () => {
       <div className="bg-white rounded-xl border shadow-sm">
         <div className="border-b">
           <div className="flex gap-2 p-2">
-            {["pending", "approved", "rejected"].map((tab) => (
+            {["pending", "approved", "rejected", "companies"].map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -982,7 +1051,7 @@ const JobVerification = () => {
                     : "text-gray-600 hover:bg-gray-100"
                 }`}
               >
-                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                {tab === 'companies' ? 'Companies' : tab.charAt(0).toUpperCase() + tab.slice(1)}
               </button>
             ))}
           </div>
@@ -1004,61 +1073,153 @@ const JobVerification = () => {
 
         {/* Job Cards */}
         <div className="p-4 space-y-4">
-          {filteredJobs.map((job) => (
-            <div key={job.id} className="border rounded-lg p-5 hover:shadow-md transition-shadow">
+          {activeTab !== 'university' && activeTab !== 'companies' && filteredJobs.map((job) => {
+            const status = job.status || (job.pendingApproval ? 'pending' : (job.verified ? 'approved' : (job.rejectionReason ? 'rejected' : 'unknown')));
+            const displayStatus = (status && status.charAt ? status.charAt(0).toUpperCase() + status.slice(1) : String(status));
+            const companyName = job.company || (job.recruiter && job.recruiter.company) || job.recruiter?.name || '';
+            const key = job.id || job._id || companyName + '_' + (job.title || Math.random());
+            const mandatory = job.mandatorySkills || job.skillsRequired || [];
+
+            return (
+              <div key={key} className="border rounded-lg p-5 hover:shadow-md transition-shadow">
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex-1">
+                    <h3 className="text-lg font-bold text-gray-900 mb-1">{job.title}</h3>
+                    <p className="text-gray-600 flex items-center gap-2">
+                      <Briefcase size={16} />
+                      {companyName}
+                    </p>
+                  </div>
+                  <Badge variant={status}>
+                    {displayStatus}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <MapPin size={16} className="text-gray-400" />
+                    {job.location || '-'}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <DollarSign size={16} className="text-gray-400" />
+                    {job.salary || job.salaryRange || '-'}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Calendar size={16} className="text-gray-400" />
+                    {job.postedOn ? new Date(job.postedOn).toLocaleDateString() : (job.createdAt ? new Date(job.createdAt).toLocaleDateString() : '-')}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-gray-600">
+                    <Award size={16} className="text-gray-400" />
+                    {job.openings || '-'} openings
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 mb-3">
+                  <p className="text-sm text-gray-500 font-medium">Key Skills:</p>
+                  <div className="flex flex-wrap gap-1">
+                    {mandatory.slice(0, 3).map((skill, idx) => (
+                      <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
+                        {skill}
+                      </span>
+                    ))}
+                    {mandatory.length > 3 && (
+                      <span className="text-xs text-gray-500">+{mandatory.length - 3} more</span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setSelectedJob(job)}
+                  className="w-full bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Eye size={18} />
+                  View Full Details
+                </button>
+              </div>
+            );
+          })}
+
+          {/* Companies view: list recruiters who posted jobs for this university */}
+          {activeTab === 'companies' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {univRecruiters.map((rec) => (
+                <div key={rec._id} className="border rounded-lg p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-semibold text-lg">{rec.company || rec.name || 'Company'}</h4>
+                      <div className="text-sm text-gray-600">{rec.email}</div>
+                    </div>
+                    <div className="text-sm text-gray-500">{rec.jobs?.length || 0} jobs</div>
+                  </div>
+
+                  <div className="mt-3 space-y-2">
+                    {(rec.jobs || []).slice(0,5).map(j => (
+                      <div key={j._id} className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-medium">{j.title}</div>
+                          <div className="text-xs text-gray-500">{j.verified ? 'Approved' : (j.pendingApproval ? 'Pending' : 'Not approved')}</div>
+                        </div>
+                        {j.jobDescriptionFile && (
+                          <a href={j.jobDescriptionFile} target="_blank" rel="noreferrer" className="text-xs text-blue-600">PDF</a>
+                        )}
+                      </div>
+                    ))}
+                    {rec.jobs && rec.jobs.length > 5 && <div className="text-xs text-gray-500">+{rec.jobs.length - 5} more</div>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* University-visible approved jobs (read-only list) */}
+          {activeTab === 'university' && filteredUnivJobs.map((job) => (
+            <div key={job._id} className="border rounded-lg p-5 hover:shadow-md transition-shadow">
               <div className="flex justify-between items-start mb-3">
                 <div className="flex-1">
                   <h3 className="text-lg font-bold text-gray-900 mb-1">{job.title}</h3>
                   <p className="text-gray-600 flex items-center gap-2">
                     <Briefcase size={16} />
-                    {job.company}
+                    {job.recruiter?.company || job.recruiter?.name || 'Company'}
                   </p>
                 </div>
-                <Badge variant={job.status}>
-                  {job.status.charAt(0).toUpperCase() + job.status.slice(1)}
+                <Badge variant={job.verified ? 'approved' : 'pending'}>
+                  {job.verified ? 'Approved' : 'Pending'}
                 </Badge>
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <MapPin size={16} className="text-gray-400" />
-                  {job.location}
+                  {job.location || '-'}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <DollarSign size={16} className="text-gray-400" />
-                  {job.salary}
+                  {job.salaryRange || job.salary || '-'}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <Calendar size={16} className="text-gray-400" />
-                  {new Date(job.postedOn).toLocaleDateString()}
+                  {new Date(job.createdAt || job.postedOn).toLocaleDateString()}
                 </div>
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <Award size={16} className="text-gray-400" />
-                  {job.openings} openings
+                  {job.openings || '-'} openings
                 </div>
               </div>
 
               <div className="flex items-center gap-2 mb-3">
                 <p className="text-sm text-gray-500 font-medium">Key Skills:</p>
                 <div className="flex flex-wrap gap-1">
-                  {job.mandatorySkills.slice(0, 3).map((skill, idx) => (
+                  {(job.skillsRequired || job.mandatorySkills || []).slice(0,3).map((skill, idx) => (
                     <span key={idx} className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
                       {skill}
                     </span>
                   ))}
-                  {job.mandatorySkills.length > 3 && (
-                    <span className="text-xs text-gray-500">+{job.mandatorySkills.length - 3} more</span>
-                  )}
                 </div>
               </div>
 
-              <button
-                onClick={() => setSelectedJob(job)}
-                className="w-full bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg font-medium flex items-center justify-center gap-2 transition-colors"
-              >
-                <Eye size={18} />
-                View Full Details
-              </button>
+              <a href={job.jobDescriptionFile} target="_blank" rel="noreferrer" className="w-full inline-block bg-blue-50 hover:bg-blue-100 text-blue-600 px-4 py-2.5 rounded-lg font-medium text-center">
+                View Job Description
+              </a>
             </div>
           ))}
 
