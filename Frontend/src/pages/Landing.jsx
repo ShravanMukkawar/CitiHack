@@ -1,5 +1,6 @@
 import { useAuth } from '../context/AuthContext'
 import { useNavigate } from 'react-router-dom'
+import Signup from './Signup'
 
 export default function Landing() {
   const { user, role, loading } = useAuth()
@@ -14,8 +15,47 @@ export default function Landing() {
   }
 
   if (!user) {
-    navigate('/login')
-    return null
+    // Show the landing page with embedded signup when not authenticated
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+        <div className="container mx-auto px-4 py-16">
+          <div className="text-center mb-12">
+            <h1 className="text-5xl font-bold text-gray-900 mb-4">Welcome to CitiHack Platform</h1>
+            <p className="text-xl text-gray-600 mb-8">Your gateway to talent, opportunities, and innovation</p>
+          </div>
+          <div className="grid md:grid-cols-2 gap-10 items-center">
+            <div className="space-y-6">
+              <div className="bg-white rounded-xl shadow-lg p-8">
+                <h3 className="text-2xl font-semibold mb-4">Why CitiHack?</h3>
+                <ul className="text-gray-600 space-y-2">
+                  <li>• Connect students with top companies</li>
+                  <li>• Universities can manage verification & placements</li>
+                  <li>• Companies can post jobs and view applications</li>
+                </ul>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="bg-white rounded-xl shadow p-6 text-center">
+                  <h4 className="font-semibold">Students</h4>
+                  <p className="text-sm text-gray-500">Find internships & build your career</p>
+                </div>
+                <div className="bg-white rounded-xl shadow p-6 text-center">
+                  <h4 className="font-semibold">Companies</h4>
+                  <p className="text-sm text-gray-500">Hire quality talent</p>
+                </div>
+                <div className="bg-white rounded-xl shadow p-6 text-center">
+                  <h4 className="font-semibold">Universities</h4>
+                  <p className="text-sm text-gray-500">Verify & manage students</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <Signup />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   const handleRoleNavigation = () => {

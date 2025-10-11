@@ -101,7 +101,8 @@ exports.listVerificationRequests = async (req, res) => {
     const authUid = req.user && req.user.uid;
     const tpo = await findTPOByParamOrAuth(paramId, authUid);
     if (!tpo) return res.status(404).json({ error: 'TPO not found' });
-    const students = await require('../Models/student').find({ university: tpo.university, pendingVerification: true });
+    const students = await require('../Models/student').find({ university: tpo.university });
+    console.log("hi")
     res.json(students);
   } catch (err) {
     console.error('listVerificationRequests error:', err);
@@ -125,6 +126,29 @@ exports.approveVerification = async (req, res) => {
     res.json({ message: 'Student verified', student });
   } catch (err) {
     console.error('approveVerification error:', err);
+    res.status(500).json({ error: 'Server error' });
+  }
+};
+
+// Reject a student's verification (TPO action)
+exports.rejectVerification = async (req, res) => {
+  try {
+    const { studentUid, reason } = req.body;
+    const paramId = req.params.id;
+    const authUid = req.user && req.user.uid;
+    const tpo = await findTPOByParamOrAuth(paramId, authUid);
+    if (!tpo) return res.status(404).json({ error: 'TPO not found' });
+    const student = await require('../Models/student').findOne({ firebaseUid: studentUid, university: tpo.university });
+    if (!student) return res.status(404).json({ error: 'Student not found or not in your university' });
+    student.verified = false;
+    student.pendingVerification = false;
+    student.rejected = true;
+    student.rejectionReason = reason || 'Rejected by TPO';
+    student.rejectedAt = new Date();
+    await student.save();
+    res.json({ message: 'Student rejected', student });
+  } catch (err) {
+    console.error('rejectVerification error:', err);
     res.status(500).json({ error: 'Server error' });
   }
 };

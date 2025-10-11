@@ -10,6 +10,8 @@ export default function Signup() {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [role, setRole] = useState('student')
+  const [fullName, setFullName] = useState('')
+  const [orgName, setOrgName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -29,10 +31,12 @@ export default function Signup() {
       const result = await signInWithPopup(auth, provider)
       // Save role for Google user
       await saveUserRole(result.user.uid, role)
+      // prefill name from Google if available
+      const displayName = result.user.displayName || fullName;
       // create backend profile for role (student/company/university)
       try {
         const token = await result.user.getIdToken();
-        await createProfileOnBackend(result.user.uid, result.user.email, role, token);
+        await createProfileOnBackend(result.user.uid, result.user.email, role, token, { name: displayName, org: orgName });
       } catch (e) {
         console.warn('Failed to create backend profile on Google signup:', e);
       }
@@ -63,10 +67,22 @@ export default function Signup() {
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password)
       await saveUserRole(cred.user.uid, role)
+      // Validate required fields per role
+      if (role === 'student' && !fullName.trim()) {
+        setError('Please enter your full name')
+        setLoading(false)
+        return
+      }
+      if ((role === 'company' || role === 'university') && !orgName.trim()) {
+        setError('Please enter the company / university name')
+        setLoading(false)
+        return
+      }
+
       // Create backend profile for the selected role (student/company/university)
       try {
         const token = await cred.user.getIdToken();
-        await createProfileOnBackend(cred.user.uid, cred.user.email, role, token);
+        await createProfileOnBackend(cred.user.uid, cred.user.email, role, token, { name: fullName, org: orgName });
       } catch (e) {
         console.warn('Failed to create backend profile on signup:', e);
       }
@@ -80,7 +96,7 @@ export default function Signup() {
   }
 
   // Create a profile in backend based on role. Sends Authorization header with Firebase ID token when provided.
-  async function createProfileOnBackend(firebaseUid, email, roleType, idToken) {
+  async function createProfileOnBackend(firebaseUid, email, roleType, idToken, options = {}) {
     const headers = { 'Content-Type': 'application/json' };
     if (idToken) headers['Authorization'] = `Bearer ${idToken}`;
 
@@ -90,13 +106,13 @@ export default function Signup() {
 
     if (roleType === 'student') {
       url = `${base}/students`;
-      body = { firebaseUid, email, name: '', university: '', resumeSkills: [], resumeInterests: [], githubData: {} };
+      body = { firebaseUid, email, name: options.name || '', university: options.org || '', resumeSkills: [], resumeInterests: [], githubData: {} };
     } else if (roleType === 'company') {
       url = `${base}/recruiters`;
-      body = { firebaseUid, email, name: '', company: '' };
+      body = { firebaseUid, email, name: options.name || '', company: options.org || '' };
     } else if (roleType === 'university') {
       url = `${base}/tpos`;
-      body = { firebaseUid, email, name: '', university: '' };
+      body = { firebaseUid, email, name: options.name || '', university: options.org || '' };
     } else {
       return;
     }
@@ -292,6 +308,36 @@ export default function Signup() {
                   ))}
                 </div>
               </div>
+
+              {/* Full Name (for students) */}
+              {role === 'student' && (
+                <div className="space-y-2">
+                  <label className="block text-sm font-medium text-gray-700">Full Name</label>
+                  <input
+                    type="text"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="block w-full pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 bg-white/50"
+                    placeholder="Enter your full name"
+                    required={role === 'student'}
+                  />
+                </div>
+              )}
+
+              {/* Organization Name (for company/university) */}
+              {(role === 'company' || role === 'university') && (
+                <div className="space-y-2">
+                  <label className="block text-sm font-medium text-gray-700">Company / University Name</label>
+                  <input
+                    type="text"
+                    value={orgName}
+                    onChange={(e) => setOrgName(e.target.value)}
+                    className="block w-full pr-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200 bg-white/50"
+                    placeholder="Enter company or university name"
+                    required={role === 'company' || role === 'university'}
+                  />
+                </div>
+              )}
 
               {/* Create Account Button */}
               <button

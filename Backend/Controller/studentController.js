@@ -201,7 +201,12 @@ exports.requestVerification = async (req, res) => {
     const firebaseUid = req.params.id;
     const student = await Student.findOne({ firebaseUid });
     if (!student) return res.status(404).json({ error: 'Student not found' });
+    // Clear any previous rejection when re-requesting
     student.pendingVerification = true;
+    student.verified = false;
+    student.rejected = false;
+    student.rejectionReason = undefined;
+    student.rejectedAt = undefined;
     student.verificationRequestedAt = new Date();
     await student.save();
     return res.json({ message: 'Verification requested', student });

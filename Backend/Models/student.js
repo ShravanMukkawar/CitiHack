@@ -11,6 +11,9 @@ const studentSchema = new mongoose.Schema({
   verified: { type: Boolean, default: false },
   pendingVerification: { type: Boolean, default: false },
   verificationRequestedAt: { type: Date },
+  rejected: { type: Boolean, default: false },
+  rejectionReason: { type: String },
+  rejectedAt: { type: Date },
   resumeFile: { type: String }, // URL or local path to resume
   resumeSkills: [String], // Array of skills from resume
   resumeInterests: [String], // Array of interests from resume

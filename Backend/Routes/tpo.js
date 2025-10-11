@@ -24,4 +24,7 @@ router.get('/:id/verification-requests', tpoController.listVerificationRequests)
 // Approve a student's verification
 router.post('/:id/approve-verification', tpoController.approveVerification);
 
+// Reject a student's verification
+router.post('/:id/reject-verification', tpoController.rejectVerification);
+
 module.exports = router;

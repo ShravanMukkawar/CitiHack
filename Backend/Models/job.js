@@ -9,7 +9,17 @@ const jobSchema = new mongoose.Schema({
   location: { type: String },
   salaryRange: { type: String },
   employmentType: { type: String, enum: ['Full-time', 'Part-time', 'Internship', 'Contract'] },
+  // Whether a university/TPO has approved this job posting
   verified: { type: Boolean, default: false },
+  // Branch/department eligibility (e.g., Computer Science, Electronics)
+  branch: { type: String },
+  // Which university this job is targeted at (optional)
+  targetUniversity: { type: String },
+  // Jobs start pending approval by default; university will approve/reject
+  pendingApproval: { type: Boolean, default: true },
+  // Rejection info for TPO decisions
+  rejectionReason: { type: String },
+  rejectedAt: { type: Date },
   createdAt: { type: Date, default: Date.now }
 });
 

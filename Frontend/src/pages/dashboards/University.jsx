@@ -427,6 +427,12 @@ const StudentDetailModal = ({ student, onClose, onApprove, onReject }) => {
                 </button>
               </div>
             )}
+            {student.rejected && (
+              <div className="mt-3 text-sm text-red-600">
+                <div><strong>Rejected on:</strong> {student.rejectedAt ? new Date(student.rejectedAt).toLocaleString() : 'N/A'}</div>
+                {student.rejectionReason && <div><strong>Reason:</strong> {student.rejectionReason}</div>}
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -610,27 +616,25 @@ const StudentVerification = () => {
     let mounted = true;
     (async () => {
       try {
-        // Get all TPOs and find the one that matches current firebase uid
-        const res = await fetch('http://localhost:8000/api/tpos');
-        const tpos = await res.json();
-        const found = Array.isArray(tpos) ? tpos.find(t => t.firebaseUid === user.uid) : null;
-        if (!found) {
-          setStudents([]);
+        // Directly request verification requests for the logged-in TPO by Firebase UID
+        if (!user || !user.uid) {
+          console.warn('StudentVerification: no user.uid available yet');
           return;
         }
-        setTpoId(found._id || found.id);
+        console.debug('StudentVerification: fetching verification requests for tpo uid=', user.uid);
+        setTpoId(user.uid);
 
-        // Fetch verification requests for this TPO
-        const reqRes = await fetch(`http://localhost:8000/api/tpos/${found._id || found.id}/verification-requests`);
+        const reqRes = await fetch(`http://localhost:8000/api/tpos/${user.uid}/verification-requests`);
         if (!reqRes.ok) {
-          console.error('Failed to load verification requests');
+          console.error('Failed to load verification requests, status=', reqRes.status);
           setStudents([]);
           return;
         }
         const studentsData = await reqRes.json();
+        console.debug('StudentVerification: received', Array.isArray(studentsData) ? studentsData.length : 'no data');
         if (mounted) setStudents(studentsData || []);
       } catch (err) {
-        console.error(err);
+        console.error('StudentVerification fetch error:', err);
         setStudents([]);
       }
     })();
@@ -659,6 +663,7 @@ const StudentVerification = () => {
       return;
     }
     try {
+      console.debug('Approving student', studentFirebaseUid, 'for tpo', tpoId);
       const res = await fetch(`http://localhost:8000/api/tpos/${tpoId}/approve-verification`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -670,7 +675,7 @@ const StudentVerification = () => {
         return;
       }
       // update local state
-      setStudents(prev => prev.map(s => s.firebaseUid === studentFirebaseUid ? { ...s, status: 'verified', verified: true, pendingVerification: false } : s));
+      setStudents(prev => prev.map(s => s.firebaseUid === studentFirebaseUid ? { ...s, status: 'verified', verified: true, pendingVerification: false, rejected: false } : s));
       setSelectedStudent(null);
       setToast({ message: 'Student approved successfully!', type: 'success' });
     } catch (err) {
@@ -680,16 +685,36 @@ const StudentVerification = () => {
   };
 
   const handleReject = (studentFirebaseUid) => {
-    // No backend reject endpoint implemented; mark locally as rejected for now
-    setStudents(prev => prev.map(s => s.firebaseUid === studentFirebaseUid ? { ...s, status: 'rejected', pendingVerification: false } : s));
-    setSelectedStudent(null);
-    setToast({ message: 'Student rejected', type: 'error' });
+    if (!tpoId) {
+      setToast({ message: 'TPO not found', type: 'error' });
+      return;
+    }
+    (async () => {
+      try {
+        const res = await fetch(`http://localhost:8000/api/tpos/${tpoId}/reject-verification`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentUid: studentFirebaseUid, reason: 'Rejected by TPO' })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setToast({ message: data.error || 'Failed to reject student', type: 'error' });
+          return;
+        }
+        setStudents(prev => prev.map(s => s.firebaseUid === studentFirebaseUid ? { ...s, status: 'rejected', pendingVerification: false, rejected: true } : s));
+        setSelectedStudent(null);
+        setToast({ message: 'Student rejected', type: 'error' });
+      } catch (err) {
+        console.error(err);
+        setToast({ message: 'Network error during rejection', type: 'error' });
+      }
+    })();
   };
 
   const stats = {
     pending: students.filter(s => s.pendingVerification).length,
     verified: students.filter(s => s.verified).length,
-    rejected: students.filter(s => s.status === "rejected").length
+    rejected: students.filter(s => s.rejected).length
   };
 
   return (
@@ -808,6 +833,8 @@ const StudentVerification = () => {
                       <Badge variant="verified">Verified</Badge>
                     ) : student.pendingVerification ? (
                       <Badge variant="pending">Pending</Badge>
+                    ) : student.rejected ? (
+                      <Badge variant="rejected">Rejected</Badge>
                     ) : (
                       <Badge variant="default">Not requested</Badge>
                     )}
