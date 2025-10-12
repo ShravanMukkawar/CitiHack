@@ -14,11 +14,11 @@ app.use(express.json());
 app.use(morgan('dev'));
 
 // Ensure uploads directories exist
-const uploadsDir = path.join('/tmp', 'uploads', 'resumes');
-fs.mkdirSync(uploadsDir, { recursive: true });
+// const uploadsDir = path.join('/tmp', 'uploads', 'resumes');
+// fs.mkdirSync(uploadsDir, { recursive: true });
 
-const jobFilesDir = path.join('/tmp', 'uploads', 'jobfiles');
-fs.mkdirSync(jobFilesDir, { recursive: true });
+// const jobFilesDir = path.join('/tmp', 'uploads', 'jobfiles');
+// fs.mkdirSync(jobFilesDir, { recursive: true });
 app.get('/', (req, res) => res.send('Server is running!'));
 app.use('/uploads/jobfiles', express.static(jobFilesDir));
 
