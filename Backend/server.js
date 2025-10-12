@@ -23,12 +23,12 @@ fs.mkdirSync(jobFilesDir, { recursive: true });
 app.use('/uploads/jobfiles', express.static(jobFilesDir));
 
 // Routes
-app.use('/api/students', require('../Routes/student'));
-app.use('/api/recruiters', require('../Routes/recruiter'));
-app.use('/api/tpos', require('../Routes/tpo'));
-app.use('/api/jobs', require('../Routes/job'));
-app.use('/api/applications', require('../Routes/application'));
-app.use('/api/matching', require('../Routes/matching'));
+app.use('/api/students', require('./Routes/student'));
+app.use('/api/recruiters', require('./Routes/recruiter'));
+app.use('/api/tpos', require('./Routes/tpo'));
+app.use('/api/jobs', require('./Routes/job'));
+app.use('/api/applications', require('./Routes/application'));
+app.use('/api/matching', require('./Routes/matching'));
 
 app.get('/', (req, res) => res.send('Smart Recruiting Platform API'));
 app.use((req, res) => res.status(404).send('Not Found'));
