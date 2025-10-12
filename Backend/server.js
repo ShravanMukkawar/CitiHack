@@ -45,16 +45,16 @@ app.use((req, res) => {
 });
 
 // MongoDB connection
-mongoose.connect(process.env.MONGO_URI, {
+mongoose.connect(process.env.MONGO_URI, {})
+  .then(() => {
+    console.log('✅ MongoDB connected');
 
-})
-.then(() => {
-  console.log('MongoDB connected');
-  // Start server only after DB connection
-  app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    // Start server after DB connection
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`🚀 Server running on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('❌ MongoDB connection error:', err);
   });
-})
-.catch((err) => {
-  console.error('MongoDB connection error:', err);
-});
+
