@@ -50,7 +50,7 @@ mongoose.connect(process.env.MONGO_URI, {})
     console.log('✅ MongoDB connected');
 
     // Start server after DB connection
-    app.listen(PORT, '0.0.0.0', () => {
+    app.listen(PORT, () => {
       console.log(`🚀 Server running on port ${PORT}`);
     });
   })
