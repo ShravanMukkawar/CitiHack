@@ -17,6 +17,13 @@ import aiohttp
 import numpy as np
 from openai import OpenAI
 from sklearn.metrics.pairwise import cosine_similarity
+from dotenv import load_dotenv
+import pymongo
+from pymongo import MongoClient
+from bson.objectid import ObjectId
+
+# Load environment variables
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -39,8 +46,31 @@ app.add_middleware(
 )
 
 # Configure APIs
-genai.configure(api_key="")
-openai_client = OpenAI(api_key="")
+GEMINI_API_KEY = os.getenv("GEMINI_API")
+OPENAI_API_KEY = os.getenv("OPENAI_KEY")
+
+if not GEMINI_API_KEY:
+    logger.warning("⚠️ GEMINI_API key not found in environment variables")
+if not OPENAI_API_KEY:
+    logger.warning("⚠️ OPENAI_KEY not found in environment variables")
+
+genai.configure(api_key=GEMINI_API_KEY or "")
+openai_client = OpenAI(api_key=OPENAI_API_KEY or "")
+
+# Configure MongoDB
+MONGODB_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+DATABASE_NAME = "citihack"
+
+try:
+    mongo_client = MongoClient(MONGODB_URI)
+    db = mongo_client[DATABASE_NAME]
+    students_collection = db.students
+    logger.info("✅ MongoDB connection established")
+except Exception as e:
+    logger.error(f"❌ MongoDB connection failed: {e}")
+    mongo_client = None
+    db = None
+    students_collection = None
 
 # ==================== DIRECTORY STRUCTURE ====================
 BASE_DIR = Path("analysis_data")
@@ -57,6 +87,205 @@ UNIFIED_MATCHES_DIR = MATCHES_DIR / "unified_matches"
 for directory in [BASE_DIR, STUDENT_DATA_DIR, JOB_DATA_DIR, ONTOLOGY_DIR, MATCHES_DIR, 
                   SKILL_MATCHES_DIR, INTEREST_MATCHES_DIR, VECTOR_DB_DIR, UNIFIED_MATCHES_DIR]:
     directory.mkdir(exist_ok=True)
+
+# ==================== ONTOLOGY LOADING AND UTILITIES ====================
+def load_skill_ontology() -> dict:
+    """Load the skill ontology from JSON file"""
+    ontology_path = ONTOLOGY_DIR / "skill_ontology.json"
+    try:
+        if ontology_path.exists():
+            with open(ontology_path, 'r') as f:
+                return json.load(f)
+    except Exception as e:
+        logger.error(f"Error loading skill ontology: {e}")
+    return {}
+
+def load_interest_ontology() -> dict:
+    """Load the interest ontology from JSON file"""
+    ontology_path = ONTOLOGY_DIR / "interest_ontology.json"
+    try:
+        if ontology_path.exists():
+            with open(ontology_path, 'r') as f:
+                return json.load(f)
+    except Exception as e:
+        logger.error(f"Error loading interest ontology: {e}")
+    return {}
+
+def extract_skills_with_ontology(text: str) -> list:
+    """Extract skills from text using ontology-based matching"""
+    skill_ontology = load_skill_ontology()
+    text_lower = text.lower()
+    found_skills = []
+    
+    for skill_name, skill_info in skill_ontology.items():
+        # Check primary skill name
+        if skill_name.lower() in text_lower:
+            context_idx = text_lower.find(skill_name.lower())
+            context = get_context_around_position(text, context_idx, 50)
+            found_skills.append({
+                "name": skill_name,
+                "category": skill_info.get("category", "unknown"),
+                "context": context,
+                "confidence": 0.9,
+                "matched_variant": skill_name
+            })
+        
+        # Check aliases
+        for alias in skill_info.get("aliases", []):
+            if alias.lower() in text_lower:
+                context_idx = text_lower.find(alias.lower())
+                context = get_context_around_position(text, context_idx, 50)
+                found_skills.append({
+                    "name": skill_name,  # Use canonical name
+                    "category": skill_info.get("category", "unknown"),
+                    "context": context,
+                    "confidence": 0.85,
+                    "matched_variant": alias
+                })
+    
+    # Remove duplicates and sort by confidence
+    unique_skills = {}
+    for skill in found_skills:
+        key = skill["name"]
+        if key not in unique_skills or skill["confidence"] > unique_skills[key]["confidence"]:
+            unique_skills[key] = skill
+    
+    return list(unique_skills.values())
+
+def extract_interests_with_ontology(text: str) -> dict:
+    """Extract interests from text using ontology-based matching"""
+    interest_ontology = load_interest_ontology()
+    text_lower = text.lower()
+    
+    technical_interests = []
+    domain_interests = []
+    
+    # Extract technical interests
+    tech_interests = interest_ontology.get("technical_interests", {})
+    for interest_name, interest_info in tech_interests.items():
+        score = 0
+        matched_keywords = []
+        
+        # Check keywords
+        for keyword in interest_info.get("keywords", []):
+            if keyword.lower() in text_lower:
+                score += 1
+                matched_keywords.append(keyword)
+        
+        # Check technologies
+        for tech in interest_info.get("technologies", []):
+            if tech.lower() in text_lower:
+                score += 2  # Technologies have higher weight
+                matched_keywords.append(tech)
+        
+        # Check indicators
+        for indicator in interest_info.get("indicators", []):
+            if indicator.lower() in text_lower:
+                score += 1.5
+                matched_keywords.append(indicator)
+        
+        if score > 0:
+            technical_interests.append({
+                "name": interest_name,
+                "category": interest_info.get("category", "unknown"),
+                "confidence": min(score / 5.0, 1.0),  # Normalize to 0-1
+                "evidence": matched_keywords,
+                "depth_level": "intermediate"
+            })
+    
+    # Extract domain interests
+    domain_interests_data = interest_ontology.get("domain_interests", {})
+    for domain_name, domain_info in domain_interests_data.items():
+        score = 0
+        matched_keywords = []
+        
+        # Check keywords
+        for keyword in domain_info.get("keywords", []):
+            if keyword.lower() in text_lower:
+                score += 1
+                matched_keywords.append(keyword)
+        
+        # Check indicators
+        for indicator in domain_info.get("indicators", []):
+            if indicator.lower() in text_lower:
+                score += 2
+                matched_keywords.append(indicator)
+        
+        if score > 0:
+            domain_interests.append({
+                "name": domain_name,
+                "industry": domain_info.get("industry", "technology"),
+                "confidence": min(score / 3.0, 1.0),  # Normalize to 0-1
+                "evidence": matched_keywords,
+                "project_count": 0
+            })
+    
+    return {
+        "technical_interests": technical_interests,
+        "domain_interests": domain_interests
+    }
+
+def get_context_around_position(text: str, position: int, context_length: int = 50) -> str:
+    """Get context around a specific position in text"""
+    start = max(0, position - context_length)
+    end = min(len(text), position + context_length)
+    return text[start:end].replace('\n', ' ').strip()
+
+def enhance_extraction_with_ontology(gemini_result: dict, text: str) -> dict:
+    """Enhance Gemini extraction results with ontology-based findings"""
+    ontology_skills = extract_skills_with_ontology(text)
+    ontology_interests = extract_interests_with_ontology(text)
+    
+    # Merge and enhance skills
+    enhanced_skills = list(gemini_result.get("skills", {}).get("extracted_skills", []))
+    gemini_skill_names = {skill.get("name", "").lower() for skill in enhanced_skills}
+    
+    for ont_skill in ontology_skills:
+        if ont_skill["name"].lower() not in gemini_skill_names:
+            enhanced_skills.append({
+                "name": ont_skill["name"],
+                "context": ont_skill["context"],
+                "confidence": ont_skill["confidence"],
+                "section_found": "ontology_match",
+                "category": ont_skill["category"]
+            })
+    
+    # Merge and enhance interests
+    enhanced_result = gemini_result.copy()
+    
+    # Update skills section
+    if "skills" not in enhanced_result:
+        enhanced_result["skills"] = {}
+    enhanced_result["skills"]["extracted_skills"] = enhanced_skills
+    
+    # Enhance technical interests
+    if "interests" not in enhanced_result:
+        enhanced_result["interests"] = {}
+    
+    existing_tech = enhanced_result["interests"].get("technical_interests", [])
+    for ont_interest in ontology_interests["technical_interests"]:
+        existing_tech.append({
+            "name": ont_interest["name"],
+            "category": ont_interest["category"],
+            "confidence": ont_interest["confidence"],
+            "evidence": ont_interest["evidence"],
+            "depth_level": ont_interest["depth_level"]
+        })
+    enhanced_result["interests"]["technical_interests"] = existing_tech
+    
+    # Enhance domain interests
+    existing_domain = enhanced_result["interests"].get("domain_interests", [])
+    for ont_domain in ontology_interests["domain_interests"]:
+        existing_domain.append({
+            "name": ont_domain["name"],
+            "industry": ont_domain["industry"],
+            "confidence": ont_domain["confidence"],
+            "evidence": ont_domain["evidence"],
+            "project_count": ont_domain["project_count"]
+        })
+    enhanced_result["interests"]["domain_interests"] = existing_domain
+    
+    return enhanced_result
 
 # File paths
 SKILL_ONTOLOGY_FILE = ONTOLOGY_DIR / "skill_ontology.json"
@@ -284,19 +513,37 @@ async def fetch_github_profile(username: str) -> Optional[GitHubProfile]:
 
 # ==================== VECTOR EMBEDDING FUNCTIONS ====================
 
-def get_embedding_vector(text: str) -> List[float]:
+def get_embedding_vector(text: str) -> Optional[List[float]]:
     """Generate OpenAI embedding vector for semantic matching"""
     embedding_model = "text-embedding-3-small"
     
     try:
+        # Limit text length to prevent timeouts
+        if len(text) > 8000:
+            text = text[:8000]
+            
         response = openai_client.embeddings.create(
             model=embedding_model,
-            input=text
+            input=text,
+            timeout=30  # 30 second timeout
         )
         return response.data[0].embedding
     except Exception as e:
         logger.error(f"Error generating embedding: {e}")
-        return []
+        return None
+
+def safe_generate_and_save_embedding(file_hash: str, text: str, doc_type: str):
+    """Safely generate and save embedding with proper error handling"""
+    logger.info(f"📊 Generating {doc_type} vector...")
+    try:
+        vector = get_embedding_vector(text)
+        if vector:
+            save_vector_embedding(file_hash, vector, text, doc_type)
+            logger.info(f"✅ {doc_type.title()} vector saved")
+        else:
+            logger.warning(f"⚠️ {doc_type.title()} vector generation failed, continuing without embedding")
+    except Exception as e:
+        logger.warning(f"⚠️ {doc_type.title()} vector generation failed: {e}, continuing without embedding")
 
 def save_vector_embedding(file_hash: str, vector: List[float], text_content: str, doc_type: str):
     """Save vector embedding to file"""
@@ -519,13 +766,17 @@ Return ONLY valid JSON with this EXACT structure:
         
         gemini_result = json.loads(result_text)
         
+        # 🚀 ENHANCE with ONTOLOGY-based extraction
+        logger.info("🔍 Enhancing with ontology-based skill and interest extraction...")
+        enhanced_gemini_result = enhance_extraction_with_ontology(gemini_result, text)
+        
         # Process SKILLS
         ontology = load_skill_ontology()
         enhanced_skills = []
         skills_by_category = {}
         all_skills = []
         
-        skills_data = gemini_result.get("skills", {})
+        skills_data = enhanced_gemini_result.get("skills", {})
         for skill_data in skills_data.get("extracted_skills", []):
             skill_name = skill_data["name"]
             ontology_info = ontology.get(skill_name.lower(), {
@@ -569,7 +820,7 @@ Return ONLY valid JSON with this EXACT structure:
         )
         
         # Process INTERESTS
-        interests_data = gemini_result.get("interests", {})
+        interests_data = enhanced_gemini_result.get("interests", {})
         technical_interests = [TechnicalInterest(**ti) for ti in interests_data.get("technical_interests", [])]
         domain_interests = [DomainInterest(**di) for di in interests_data.get("domain_interests", [])]
         project_analysis = [ProjectAnalysis(**pa) for pa in interests_data.get("project_analysis", [])]
@@ -593,91 +844,107 @@ Return ONLY valid JSON with this EXACT structure:
         logger.error(f"Error in combined resume analysis: {e}")
         raise HTTPException(status_code=500, detail=f"Resume analysis failed: {str(e)}")
 
+def extract_skills_fallback(text: str, ontology: dict) -> list:
+    """
+    Fallback skill extraction using pattern matching if Gemini fails
+    """
+    common_skills = [
+        "Java", "Python", "JavaScript", "React", "Angular", "Node.js", "Spring", "Spring Boot",
+        "AWS", "Azure", "GCP", "Docker", "Kubernetes", "Git", "SQL", "MongoDB", "PostgreSQL",
+        "Oracle", "MySQL", "REST", "API", "Microservices", "CI/CD", "Jenkins", "Maven", "Gradle",
+        "HTML", "CSS", "TypeScript", "Vue.js", "Django", "Flask", "Express", "Ruby", "PHP",
+        "C++", "C#", ".NET", "Scala", "Kotlin", "Swift", "iOS", "Android", "Linux", "Windows",
+        "Agile", "Scrum", "DevOps", "Machine Learning", "AI", "Data Science", "TensorFlow",
+        "PyTorch", "Pandas", "NumPy", "Spark", "Hadoop", "Kafka", "Redis", "ElasticSearch"
+    ]
+    
+    found_skills = []
+    text_lower = text.lower()
+    
+    for skill in common_skills:
+        if skill.lower() in text_lower:
+            # Find context around the skill
+            skill_index = text_lower.find(skill.lower())
+            context_start = max(0, skill_index - 50)
+            context_end = min(len(text), skill_index + len(skill) + 50)
+            context = text[context_start:context_end].replace('\n', ' ').strip()
+            found_skills.append((skill, context))
+    
+    return found_skills[:20]  # Limit to top 20 matches
+
 def analyze_job_complete(text: str) -> tuple[SkillExtractionResult, InterestProfile]:
     """
     🚀 OPTIMIZED: Single Gemini call extracts BOTH skills AND interests from job description
     """
     
     prompt = f"""
-You are an expert Job Requirements Analysis AI. Analyze this job description and extract BOTH required skills AND company interests comprehensively.
+You are an expert Job Requirements Analysis AI. Analyze this job description and extract ALL technical skills and company interests.
 
 JOB DESCRIPTION:
 ---
 {text}
 ---
 
-Extract and analyze:
-1. **TECHNICAL SKILLS**: ALL required/preferred programming languages, frameworks, tools, platforms
-2. **TECHNICAL INTERESTS**: Technical domains/areas the company focuses on
-3. **DOMAIN INTERESTS**: Industry/business domains the company operates in
-4. **COMPANY CULTURE**: Innovation focus, growth opportunities, team dynamics
-5. **PROJECT TYPES**: Types of projects and challenges mentioned
+INSTRUCTIONS:
+1. Extract ALL technical skills mentioned (required AND preferred)
+2. Include programming languages, frameworks, databases, cloud platforms, tools
+3. Extract technical interests and domain areas
+4. Be thorough - don't miss any skill mentioned
 
-Return ONLY valid JSON with this EXACT structure:
+Return ONLY valid JSON:
 {{
     "skills": {{
         "extracted_skills": [
             {{
-                "name": "Python",
-                "context": "Required for backend API development",
-                "confidence": 0.95,
-                "section_found": "requirements"
+                "name": "Java",
+                "context": "Core programming language for backend",
+                "confidence": 0.95
+            }},
+            {{
+                "name": "Spring Boot",
+                "context": "Framework for microservices",
+                "confidence": 0.9
             }}
         ],
         "skill_categories": {{
-            "programming_languages": ["Python", "JavaScript"],
-            "frameworks": ["React", "Django"],
-            "databases": ["MongoDB", "PostgreSQL"],
-            "cloud_platforms": ["AWS", "Azure"],
-            "tools": ["Git", "Docker"]
+            "programming_languages": ["Java", "Python", "JavaScript"],
+            "frameworks": ["Spring Boot", "React", "Angular"],
+            "databases": ["Oracle", "MongoDB", "PostgreSQL"],
+            "cloud_platforms": ["AWS", "Azure", "GCP"],
+            "tools": ["Git", "Jenkins", "Docker", "Kubernetes"]
         }},
-        "total_skills": 12,
-        "skill_density": 0.90
+        "skill_density": 0.85
     }},
     "interests": {{
         "technical_interests": [
             {{
-                "name": "Machine Learning",
-                "category": "ai_ml",
+                "name": "Cloud Computing",
+                "category": "infrastructure",
                 "confidence": 0.9,
-                "evidence": ["Building ML models", "Data science team"],
+                "evidence": ["AWS services", "Microservices architecture"],
+                "depth_level": "advanced"
+            }},
+            {{
+                "name": "Financial Technology",
+                "category": "domain",
+                "confidence": 0.8,
+                "evidence": ["Banking solutions", "Payment systems"],
                 "depth_level": "expert"
             }}
         ],
         "domain_interests": [
             {{
-                "name": "Fintech",
+                "name": "Banking & Finance",
                 "industry": "financial_services",
-                "confidence": 0.8,
-                "evidence": ["Payment processing", "Financial analytics"],
+                "confidence": 0.9,
+                "evidence": ["Banking domain", "Financial products"],
                 "project_count": 0
             }}
-        ],
-        "project_analysis": [
-            {{
-                "name": "Core Platform",
-                "description": "Building scalable payment infrastructure",
-                "technologies": ["Python", "AWS", "Kubernetes"],
-                "domain": "fintech",
-                "complexity_score": 0.9,
-                "innovation_score": 0.7,
-                "is_personal_project": false,
-                "github_url": null
-            }}
-        ],
-        "passion_indicators": {{
-            "innovation_focus": ["Cutting-edge technology", "Research-driven"],
-            "growth_opportunities": ["Career advancement", "Learning budget"],
-            "team_culture": ["Collaborative", "Agile environment"],
-            "impact_potential": ["Scale", "Global reach"]
-        }},
-        "interest_evolution": {{
-            "company_stage": "Growth",
-            "technology_stack": ["Modern", "Cloud-native"],
-            "future_direction": ["AI integration", "International expansion"]
-        }}
+        ]
     }}
 }}
+
+IMPORTANT: Extract every skill mentioned, even if it appears once. Be comprehensive!
 """
 
     try:
@@ -685,6 +952,8 @@ Return ONLY valid JSON with this EXACT structure:
         model = genai.GenerativeModel("gemini-2.0-flash")
         response = model.generate_content(prompt)
         result_text = response.text.strip()
+        
+        logger.info(f"Raw Gemini response: {result_text[:500]}...")
         
         # Clean response
         if result_text.startswith("```json"):
@@ -695,30 +964,45 @@ Return ONLY valid JSON with this EXACT structure:
             result_text = result_text[:-3]
         result_text = result_text.strip()
         
-        gemini_result = json.loads(result_text)
+        try:
+            gemini_result = json.loads(result_text)
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON parsing error: {e}")
+            logger.error(f"Problematic response: {result_text}")
+            # Fallback: create empty structure
+            gemini_result = {"skills": {"extracted_skills": [], "skill_categories": {}, "skill_density": 0.0}, "interests": {"technical_interests": [], "domain_interests": []}}
         
-        # Process SKILLS
+        # 🚀 ENHANCE with ONTOLOGY-based extraction
+        logger.info("🔍 Enhancing job analysis with ontology-based extraction...")
+        enhanced_gemini_result = enhance_extraction_with_ontology(gemini_result, text)
+        
+        # Process SKILLS with improved extraction
         ontology = load_skill_ontology()
         enhanced_skills = []
         skills_by_category = {}
         all_skills = []
         
-        skills_data = gemini_result.get("skills", {})
+        skills_data = enhanced_gemini_result.get("skills", {})
+        
+        # Process extracted_skills
         for skill_data in skills_data.get("extracted_skills", []):
-            skill_name = skill_data["name"]
+            skill_name = skill_data.get("name", "")
+            if not skill_name:
+                continue
+                
             ontology_info = ontology.get(skill_name.lower(), {
-                "category": "unknown",
+                "category": "technical",
                 "aliases": [],
                 "related": [],
-                "level": "basic"
+                "level": "intermediate"
             })
             
             enhanced_skill = ExtractedSkill(
                 name=skill_name,
-                category=ontology_info.get("category", "unknown"),
+                category=ontology_info.get("category", "technical"),
                 confidence=skill_data.get("confidence", 0.8),
                 context=skill_data.get("context", ""),
-                level=ontology_info.get("level", "basic"),
+                level=ontology_info.get("level", "intermediate"),
                 aliases=ontology_info.get("aliases", []),
                 related_skills=ontology_info.get("related", [])
             )
@@ -731,12 +1015,63 @@ Return ONLY valid JSON with this EXACT structure:
                 skills_by_category[category] = []
             skills_by_category[category].append(enhanced_skill)
         
+        # Also process skill_categories if extracted_skills is empty
+        if not enhanced_skills:
+            skill_categories = skills_data.get("skill_categories", {})
+            for category_name, skill_list in skill_categories.items():
+                for skill_name in skill_list:
+                    if skill_name and skill_name not in all_skills:
+                        ontology_info = ontology.get(skill_name.lower(), {
+                            "category": category_name,
+                            "aliases": [],
+                            "related": [],
+                            "level": "intermediate"
+                        })
+                        
+                        enhanced_skill = ExtractedSkill(
+                            name=skill_name,
+                            category=category_name,
+                            confidence=0.8,
+                            context=f"Found in {category_name} category",
+                            level=ontology_info.get("level", "intermediate"),
+                            aliases=ontology_info.get("aliases", []),
+                            related_skills=ontology_info.get("related", [])
+                        )
+                        
+                        enhanced_skills.append(enhanced_skill)
+                        all_skills.append(skill_name)
+                        
+                        if category_name not in skills_by_category:
+                            skills_by_category[category_name] = []
+                        skills_by_category[category_name].append(enhanced_skill)
+        
+        # Fallback: If still no skills found, do pattern-based extraction
+        if not enhanced_skills:
+            logger.warning("No skills found via Gemini, attempting fallback extraction...")
+            fallback_skills = extract_skills_fallback(text, ontology)
+            for skill_name, context in fallback_skills:
+                enhanced_skill = ExtractedSkill(
+                    name=skill_name,
+                    category="technical",
+                    confidence=0.7,
+                    context=context,
+                    level="intermediate",
+                    aliases=[],
+                    related_skills=[]
+                )
+                enhanced_skills.append(enhanced_skill)
+                all_skills.append(skill_name)
+                
+                if "technical" not in skills_by_category:
+                    skills_by_category["technical"] = []
+                skills_by_category["technical"].append(enhanced_skill)
+        
         skills_result = SkillExtractionResult(
             file_hash="",
             total_skills_found=len(enhanced_skills),
             skills_by_category=skills_by_category,
             all_skills=all_skills,
-            skill_density=skills_data.get("skill_density", 0.0),
+            skill_density=skills_data.get("skill_density", len(enhanced_skills) * 0.1),
             extraction_metadata={
                 "source_type": "job_description",
                 "extraction_timestamp": datetime.now().isoformat(),
@@ -746,11 +1081,66 @@ Return ONLY valid JSON with this EXACT structure:
             extracted_at=datetime.now().isoformat()
         )
         
-        # Process INTERESTS
-        interests_data = gemini_result.get("interests", {})
-        technical_interests = [TechnicalInterest(**ti) for ti in interests_data.get("technical_interests", [])]
-        domain_interests = [DomainInterest(**di) for di in interests_data.get("domain_interests", [])]
-        project_analysis = [ProjectAnalysis(**pa) for pa in interests_data.get("project_analysis", [])]
+        # Process INTERESTS with better error handling
+        interests_data = enhanced_gemini_result.get("interests", {})
+        technical_interests = []
+        domain_interests = []
+        
+        # Process technical interests
+        for ti_data in interests_data.get("technical_interests", []):
+            try:
+                technical_interests.append(TechnicalInterest(
+                    name=ti_data.get("name", ""),
+                    category=ti_data.get("category", "general"),
+                    confidence=ti_data.get("confidence", 0.7),
+                    evidence=ti_data.get("evidence", []),
+                    depth_level=ti_data.get("depth_level", "intermediate")
+                ))
+            except Exception as e:
+                logger.warning(f"Error processing technical interest {ti_data}: {e}")
+        
+        # Process domain interests
+        for di_data in interests_data.get("domain_interests", []):
+            try:
+                domain_interests.append(DomainInterest(
+                    name=di_data.get("name", ""),
+                    industry=di_data.get("industry", "general"),
+                    confidence=di_data.get("confidence", 0.7),
+                    evidence=di_data.get("evidence", []),
+                    project_count=di_data.get("project_count", 0)
+                ))
+            except Exception as e:
+                logger.warning(f"Error processing domain interest {di_data}: {e}")
+        
+        # Create minimal project analysis if none provided
+        project_analysis = []
+        if not interests_data.get("project_analysis"):
+            # Create a generic project based on the job description
+            project_analysis = [ProjectAnalysis(
+                name="Core Platform Development",
+                description="Development work as described in job posting",
+                technologies=all_skills[:5],  # Use top 5 skills
+                domain=domain_interests[0].name if domain_interests else "technology",
+                complexity_score=0.7,
+                innovation_score=0.6,
+                is_personal_project=False,
+                github_url=None
+            )]
+        else:
+            for pa_data in interests_data.get("project_analysis", []):
+                try:
+                    project_analysis.append(ProjectAnalysis(
+                        name=pa_data.get("name", "Project"),
+                        description=pa_data.get("description", ""),
+                        technologies=pa_data.get("technologies", []),
+                        domain=pa_data.get("domain", "general"),
+                        complexity_score=pa_data.get("complexity_score", 0.5),
+                        innovation_score=pa_data.get("innovation_score", 0.5),
+                        is_personal_project=pa_data.get("is_personal_project", False),
+                        github_url=pa_data.get("github_url")
+                    ))
+                except Exception as e:
+                    logger.warning(f"Error processing project analysis {pa_data}: {e}")
         
         interests_result = InterestProfile(
             file_hash="",
@@ -763,7 +1153,7 @@ Return ONLY valid JSON with this EXACT structure:
             extracted_at=datetime.now().isoformat()
         )
         
-        logger.info(f"✅ Job analysis complete: {skills_result.total_skills_found} skills, {len(technical_interests)} tech interests")
+        logger.info(f"✅ Job analysis complete: {skills_result.total_skills_found} skills, {len(technical_interests)} tech interests, {len(domain_interests)} domain interests")
         
         return skills_result, interests_result
         
@@ -806,12 +1196,13 @@ def load_student_data(file_hash: str) -> Optional[Dict[str, Any]]:
     }
 
 def save_job_data(file_hash: str, file_name: str, skills: SkillExtractionResult, interests: InterestProfile):
+    # Save to local files (existing functionality)
     skills_file = JOB_DATA_DIR / f"{file_hash}_job_skills.json"
     with open(skills_file, 'w') as f:
         json.dump({
             "file_hash": file_hash,
             "file_name": file_name,
-            "skills": skills.dict(),
+            "skills": skills.model_dump(),
             "stored_at": datetime.now().isoformat()
         }, f, indent=2)
     
@@ -820,9 +1211,60 @@ def save_job_data(file_hash: str, file_name: str, skills: SkillExtractionResult,
         json.dump({
             "file_hash": file_hash,
             "file_name": file_name,
-            "interests": interests.dict(),
+            "interests": interests.model_dump(),
             "stored_at": datetime.now().isoformat()
         }, f, indent=2)
+    
+    # Also save to MongoDB if available
+    save_job_data_to_mongo(file_hash, file_name, skills, interests)
+
+def save_job_data_to_mongo(file_hash: str, file_name: str, skills: SkillExtractionResult, interests: InterestProfile):
+    """Save job analysis data to MongoDB"""
+    if mongo_client is None or db is None:
+        logger.warning("MongoDB not available, skipping job data sync")
+        return
+    
+    try:
+        jobs_analysis_collection = db["jobsAnalysis"]
+        
+        # Prepare the document
+        job_analysis_doc = {
+            "fileHash": file_hash,
+            "fileName": file_name,
+            "skills": {
+                "totalSkillsFound": skills.total_skills_found,
+                "skillsByCategory": {k: [skill.model_dump() for skill in v] for k, v in skills.skills_by_category.items()},
+                "allSkills": skills.all_skills,
+                "skillDensity": skills.skill_density,
+                "extractionMetadata": skills.extraction_metadata,
+                "extractedAt": skills.extracted_at
+            },
+            "interests": {
+                "technicalInterests": [ti.model_dump() for ti in interests.technical_interests],
+                "domainInterests": [di.model_dump() for di in interests.domain_interests],
+                "projectAnalysis": [pa.model_dump() for pa in interests.project_analysis],
+                "passionIndicators": interests.passion_indicators,
+                "interestEvolution": interests.interest_evolution,
+                "extractedAt": interests.extracted_at
+            },
+            "analyzedAt": datetime.now(),
+            "updatedAt": datetime.now()
+        }
+        
+        # Upsert the document
+        result = jobs_analysis_collection.update_one(
+            {"fileHash": file_hash},
+            {"$set": job_analysis_doc},
+            upsert=True
+        )
+        
+        if result.upserted_id:
+            logger.info(f"✅ Job analysis saved to MongoDB: {file_hash}")
+        else:
+            logger.info(f"✅ Job analysis updated in MongoDB: {file_hash}")
+            
+    except Exception as e:
+        logger.error(f"❌ Error saving job data to MongoDB: {e}")
 
 def load_job_data(file_hash: str) -> Optional[Dict[str, Any]]:
     skills_file = JOB_DATA_DIR / f"{file_hash}_job_skills.json"
@@ -1067,12 +1509,8 @@ async def analyze_student_resume(
         skills_result.file_hash = file_hash
         interests_result.file_hash = file_hash
         
-        # Generate and save vector embedding
-        logger.info("📊 Generating vector embedding...")
-        vector = get_embedding_vector(text)
-        if vector:
-            save_vector_embedding(file_hash, vector, text, "resume")
-            logger.info("✅ Vector saved")
+        # Generate and save vector embedding (with error handling)
+        safe_generate_and_save_embedding(file_hash, text, "resume")
         
         save_student_data(file_hash, resume_file.filename, skills_result, interests_result, github_username)
         
@@ -1089,6 +1527,169 @@ async def analyze_student_resume(
         
     except Exception as e:
         logger.error(f"❌ Error analyzing resume: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/update-student-skills")
+async def update_student_skills(
+    student_id: str = Form(...),
+    resume_file: UploadFile = File(...),
+    github_username: Optional[str] = Form(None)
+):
+    """
+    Update student skills in MongoDB by analyzing resume and overwriting existing skills
+    Also sets student as unverified when data changes
+    """
+    if not students_collection:
+        raise HTTPException(status_code=500, detail="MongoDB not connected")
+    
+    if not resume_file.filename.lower().endswith('.pdf'):
+        raise HTTPException(status_code=400, detail="Only PDF files supported")
+    
+    try:
+        # Check if student exists
+        try:
+            student = students_collection.find_one({"firebaseUid": student_id})
+            if not student:
+                raise HTTPException(status_code=404, detail="Student not found")
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Invalid student ID: {str(e)}")
+        
+        pdf_content = await resume_file.read()
+        file_hash = generate_file_hash(pdf_content)
+        
+        text = extract_text_from_pdf(pdf_content)
+        
+        if not github_username:
+            github_username = extract_github_username_from_resume(text)
+        
+        github_data = None
+        if github_username:
+            logger.info(f"🔍 Fetching GitHub: {github_username}")
+            github_data = await fetch_github_profile(github_username)
+        
+        # Analyze resume for skills and interests
+        skills_result, interests_result = analyze_resume_complete(text, github_data)
+        skills_result.file_hash = file_hash
+        interests_result.file_hash = file_hash
+        
+        # Generate and save vector embedding (with error handling)
+        safe_generate_and_save_embedding(file_hash, text, "resume")
+        
+        save_student_data(file_hash, resume_file.filename, skills_result, interests_result, github_username)
+        
+        # Prepare MongoDB update data
+        resume_analysis = {
+            "fileHash": file_hash,
+            "skills": {
+                "totalSkillsFound": skills_result.total_skills_found,
+                "skillsByCategory": {
+                    category: [
+                        {
+                            "name": skill.name,
+                            "category": skill.category,
+                            "confidence": skill.confidence,
+                            "context": skill.context,
+                            "level": skill.level,
+                            "aliases": skill.aliases,
+                            "related_skills": skill.related_skills
+                        } for skill in skills
+                    ] for category, skills in skills_result.skills_by_category.items()
+                },
+                "allSkills": skills_result.all_skills,
+                "skillDensity": skills_result.skill_density,
+                "extractedAt": datetime.now()
+            },
+            "interests": {
+                "technicalInterests": [
+                    {
+                        "name": ti.name,
+                        "category": ti.category,
+                        "confidence": ti.confidence,
+                        "evidence": ti.evidence,
+                        "depthLevel": ti.depth_level
+                    } for ti in interests_result.technical_interests
+                ],
+                "domainInterests": [
+                    {
+                        "name": di.name,
+                        "industry": di.industry,
+                        "confidence": di.confidence,
+                        "evidence": di.evidence,
+                        "projectCount": di.project_count
+                    } for di in interests_result.domain_interests
+                ],
+                "projectAnalysis": [
+                    {
+                        "name": pa.name,
+                        "description": pa.description,
+                        "technologies": pa.technologies,
+                        "domain": pa.domain,
+                        "complexityScore": pa.complexity_score,
+                        "innovationScore": pa.innovation_score,
+                        "isPersonalProject": pa.is_personal_project,
+                        "githubUrl": pa.github_url
+                    } for pa in interests_result.project_analysis
+                ]
+            },
+            "analyzedAt": datetime.now()
+        }
+        
+        # Add GitHub profile if available
+        if github_data:
+            resume_analysis["githubProfile"] = {
+                "username": github_data.username,
+                "profileUrl": github_data.profile_url,
+                "repositories": github_data.repositories,
+                "totalRepos": github_data.total_repos,
+                "totalStars": github_data.total_stars,
+                "totalForks": github_data.total_forks,
+                "languages": github_data.languages,
+                "topics": github_data.topics,
+                "bio": github_data.bio,
+                "updatedAt": datetime.now()
+            }
+        
+        # Update student document in MongoDB
+        update_data = {
+            "$set": {
+                "resumeAnalysis": resume_analysis,
+                "verified": False,  # Set as unverified
+                "pendingVerification": False,
+                "rejected": False,
+                "verificationRequestedAt": None,
+                "rejectionReason": None,
+                "rejectedAt": None
+            }
+        }
+        
+        # Add GitHub username if provided
+        if github_username:
+            update_data["$set"]["githubId"] = github_username
+        
+        result = students_collection.update_one(
+            {"firebaseUid": student_id}, 
+            update_data
+        )
+        
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Student not found")
+        
+        logger.info(f"✅ Student {student_id} skills updated and set as unverified")
+        
+        return {
+            "message": "Student skills updated successfully",
+            "student_id": student_id,
+            "file_hash": file_hash,
+            "skills_found": skills_result.total_skills_found,
+            "interests_found": len(interests_result.technical_interests),
+            "verification_status": "unverified",
+            "analysis_timestamp": datetime.now().isoformat()
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ Error updating student skills: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/analyze-job-description")
@@ -1140,12 +1741,8 @@ async def analyze_job_description(
         skills_result.file_hash = file_hash
         interests_result.file_hash = file_hash
         
-        # Generate and save vector embedding
-        logger.info("📊 Generating job vector...")
-        vector = get_embedding_vector(job_text)
-        if vector:
-            save_vector_embedding(file_hash, vector, job_text, "job")
-            logger.info("✅ Job vector saved")
+        # Generate and save vector embedding (with error handling)
+        safe_generate_and_save_embedding(file_hash, job_text, "job")
         
         save_job_data(file_hash, file_name, skills_result, interests_result)
         
@@ -1374,6 +1971,57 @@ async def clear_all_cache():
         logger.error(f"❌ Error clearing cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/debug/student/{firebase_uid}")
+async def debug_student_data(firebase_uid: str):
+    """Debug endpoint to check what's stored in MongoDB for a student"""
+    if not students_collection:
+        raise HTTPException(status_code=500, detail="MongoDB not connected")
+    
+    try:
+        student = students_collection.find_one({"firebaseUid": firebase_uid})
+        if not student:
+            raise HTTPException(status_code=404, detail="Student not found")
+        
+        # Convert ObjectId to string for JSON serialization
+        if "_id" in student:
+            student["_id"] = str(student["_id"])
+        
+        return {
+            "student_found": True,
+            "firebase_uid": firebase_uid,
+            "resume_analysis_exists": "resumeAnalysis" in student,
+            "resume_skills_count": len(student.get("resumeSkills", [])),
+            "resume_interests_count": len(student.get("resumeInterests", [])),
+            "student_data": student
+        }
+    except Exception as e:
+        return {"error": str(e), "mongodb_connected": students_collection is not None}
+
+@app.get("/debug/local-files")
+async def debug_local_files():
+    """Debug endpoint to check what files are stored locally"""
+    try:
+        student_files = list(STUDENT_DATA_DIR.glob("*_resume_skills.json"))
+        
+        files_info = []
+        for file_path in student_files:
+            with open(file_path, 'r') as f:
+                data = json.load(f)
+                files_info.append({
+                    "file_name": data.get("file_name"),
+                    "file_hash": data.get("file_hash"),
+                    "skills_count": data.get("skills", {}).get("total_skills_found", 0),
+                    "file_path": str(file_path)
+                })
+        
+        return {
+            "total_files": len(files_info),
+            "files": files_info,
+            "storage_path": str(STUDENT_DATA_DIR)
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
 @app.get("/ontologies")
 async def get_ontologies():
     """Get both skill and interest ontologies"""
@@ -1393,8 +2041,313 @@ async def get_ontologies():
         }
     }
 
+@app.post("/sync-job-to-mongo/{job_id}")
+async def sync_job_to_mongo(job_id: str, file_hash: str = None):
+    """Sync job analysis data to MongoDB and update the job document"""
+    if mongo_client is None or db is None:
+        return {"error": "MongoDB not connected"}
+    
+    try:
+        jobs_collection = db["jobs"]
+        jobs_analysis_collection = db["jobsAnalysis"]
+        
+        # If file_hash provided, find analysis data
+        if file_hash:
+            analysis_data = jobs_analysis_collection.find_one({"fileHash": file_hash})
+            if not analysis_data:
+                return {"error": "Job analysis data not found for file hash"}
+        else:
+            # Find analysis data by job ID or most recent for this job
+            analysis_data = jobs_analysis_collection.find_one(
+                {}, sort=[("analyzedAt", -1)]
+            )
+            if not analysis_data:
+                return {"error": "No job analysis data found"}
+        
+        # Update the job document with analysis results
+        from bson import ObjectId
+        job_update = {
+            "jobAnalysis": {
+                "fileHash": analysis_data["fileHash"],
+                "skills": analysis_data["skills"],
+                "interests": analysis_data["interests"],
+                "analyzedAt": analysis_data["analyzedAt"]
+            },
+            "skillsRequired": analysis_data["skills"]["allSkills"],
+            "interestsRequired": [ti["name"] for ti in analysis_data["interests"]["technicalInterests"]]
+        }
+        
+        result = jobs_collection.update_one(
+            {"_id": ObjectId(job_id)},
+            {"$set": job_update}
+        )
+        
+        if result.matched_count > 0:
+            return {
+                "success": True,
+                "message": f"Updated job {job_id} with analysis data",
+                "skills_synced": len(analysis_data["skills"]["allSkills"]),
+                "interests_synced": len(analysis_data["interests"]["technicalInterests"]),
+                "file_hash": analysis_data["fileHash"]
+            }
+        else:
+            return {"error": "Job not found in MongoDB"}
+            
+    except Exception as e:
+        logger.error(f"Error syncing job analysis to MongoDB: {e}")
+        return {"error": str(e)}
+
+@app.post("/sync-local-to-mongo/{student_id}")
+async def sync_local_to_mongo(student_id: str):
+    """Sync local analysis data to MongoDB for a student"""
+    if students_collection is None:
+        return {"error": "MongoDB not connected"}
+    
+    try:
+        # Find the most recent local analysis
+        latest_skills_file = None
+        latest_interests_file = None
+        
+        for skills_file in STUDENT_DATA_DIR.glob("*_resume_skills.json"):
+            if not latest_skills_file or skills_file.stat().st_mtime > latest_skills_file.stat().st_mtime:
+                latest_skills_file = skills_file
+        
+        for interests_file in STUDENT_DATA_DIR.glob("*_resume_interests.json"):
+            if not latest_interests_file or interests_file.stat().st_mtime > latest_interests_file.stat().st_mtime:
+                latest_interests_file = interests_file
+        
+        if not latest_skills_file or not latest_interests_file:
+            return {"error": "No local analysis files found"}
+        
+        # Load the data
+        with open(latest_skills_file, 'r') as f:
+            skills_data = json.load(f)
+        
+        with open(latest_interests_file, 'r') as f:
+            interests_data = json.load(f)
+        
+        # Update MongoDB
+        resume_analysis = {
+            "fileHash": skills_data.get("file_hash"),
+            "skills": {
+                "totalSkillsFound": skills_data.get("total_skills_found", 0),
+                "skillsByCategory": skills_data.get("skills_by_category", {}),
+                "allSkills": skills_data.get("all_skills", []),
+                "skillDensity": skills_data.get("skill_density", 0),
+                "extractedAt": datetime.now()
+            },
+            "interests": interests_data,
+            "analyzedAt": datetime.now()
+        }
+        
+        result = students_collection.update_one(
+            {"firebaseUid": student_id},
+            {
+                "$set": {
+                    "resumeAnalysis": resume_analysis,
+                    "resumeSkills": skills_data.get("all_skills", [])
+                }
+            }
+        )
+        
+        if result.matched_count > 0:
+            return {
+                "success": True,
+                "message": f"Updated student {student_id} with local analysis data",
+                "skills_synced": len(skills_data.get("all_skills", [])),
+                "file_hash": skills_data.get("file_hash")
+            }
+        else:
+            return {"error": "Student not found in MongoDB"}
+            
+    except Exception as e:
+        logger.error(f"Error syncing local data to MongoDB: {e}")
+        return {"error": str(e)}
+
+@app.post("/update-job-skills")
+async def update_job_skills(
+    job_id: str = Form(...),
+    job_file: Optional[UploadFile] = File(None),
+    job_title: Optional[str] = Form(None),
+    company_name: Optional[str] = Form(None),
+    job_description: Optional[str] = Form(None)
+):
+    """
+    Update job skills in MongoDB by analyzing job description and overwriting existing skills
+    """
+    if db is None:
+        raise HTTPException(status_code=500, detail="MongoDB not connected")
+    
+    jobs_collection = db.jobs
+    
+    try:
+        # Check if job exists
+        try:
+            from bson import ObjectId
+            job = jobs_collection.find_one({"_id": ObjectId(job_id)})
+            if not job:
+                raise HTTPException(status_code=404, detail="Job not found")
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Invalid job ID: {str(e)}")
+        
+        # Determine input method and extract text
+        if job_file:
+            if not job_file.filename.lower().endswith('.pdf'):
+                raise HTTPException(status_code=400, detail="Only PDF files supported")
+            
+            pdf_content = await job_file.read()
+            file_hash = generate_file_hash(pdf_content)
+            job_text = extract_text_from_pdf(pdf_content)
+            file_name = job_file.filename
+            
+        elif job_title and job_description:
+            job_text = f"Job Title: {job_title}\n\n"
+            if company_name:
+                job_text += f"Company: {company_name}\n\n"
+            job_text += f"Job Description:\n{job_description}"
+            
+            file_hash = generate_text_hash(job_text)
+            file_name = f"{job_title}_{company_name or 'Unknown'}.txt"
+        else:
+            raise HTTPException(status_code=400, detail="Provide PDF file OR (job_title + job_description)")
+        
+        # Analyze job description for skills and interests
+        skills_result, interests_result = analyze_job_complete(job_text)
+        skills_result.file_hash = file_hash
+        interests_result.file_hash = file_hash
+        
+        # Generate and save vector embedding
+        logger.info("📊 Generating vector embedding...")
+        vector = get_embedding_vector(job_text)
+        if vector:
+            save_vector_embedding(file_hash, vector, job_text, "job")
+            logger.info("✅ Vector saved")
+        
+        save_job_data(file_hash, file_name, skills_result, interests_result)
+        
+        # Prepare MongoDB update data
+        job_analysis = {
+            "fileHash": file_hash,
+            "skills": {
+                "totalSkillsFound": skills_result.total_skills_found,
+                "skillsByCategory": {
+                    category: [
+                        {
+                            "name": skill.name,
+                            "category": skill.category,
+                            "confidence": skill.confidence,
+                            "context": skill.context,
+                            "level": skill.level,
+                            "aliases": skill.aliases,
+                            "related_skills": skill.related_skills
+                        } for skill in skills
+                    ] for category, skills in skills_result.skills_by_category.items()
+                },
+                "allSkills": skills_result.all_skills,
+                "skillDensity": skills_result.skill_density,
+                "extractedAt": datetime.now()
+            },
+            "interests": {
+                "technicalInterests": [
+                    {
+                        "name": ti.name,
+                        "category": ti.category,
+                        "confidence": ti.confidence,
+                        "evidence": ti.evidence,
+                        "depthLevel": ti.depth_level
+                    } for ti in interests_result.technical_interests
+                ],
+                "domainInterests": [
+                    {
+                        "name": di.name,
+                        "industry": di.industry,
+                        "confidence": di.confidence,
+                        "evidence": di.evidence,
+                        "projectCount": di.project_count
+                    } for di in interests_result.domain_interests
+                ],
+                "projectAnalysis": [
+                    {
+                        "name": pa.name,
+                        "description": pa.description,
+                        "technologies": pa.technologies,
+                        "domain": pa.domain,
+                        "complexityScore": pa.complexity_score,
+                        "innovationScore": pa.innovation_score,
+                        "isPersonalProject": pa.is_personal_project,
+                        "githubUrl": pa.github_url
+                    } for pa in interests_result.project_analysis
+                ]
+            },
+            "analyzedAt": datetime.now()
+        }
+        
+        # Update job document in MongoDB
+        update_data = {
+            "$set": {
+                "jobAnalysis": job_analysis,
+                "skillsRequired": skills_result.all_skills,
+                "interestsRequired": [ti.name for ti in interests_result.technical_interests]
+            }
+        }
+        
+        result = jobs_collection.update_one(
+            {"_id": ObjectId(job_id)}, 
+            update_data
+        )
+        
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Job not found")
+        
+        logger.info(f"✅ Job {job_id} skills updated successfully")
+        
+        return {
+            "message": "Job skills updated successfully",
+            "job_id": job_id,
+            "file_hash": file_hash,
+            "skills_found": skills_result.total_skills_found,
+            "interests_found": len(interests_result.technical_interests),
+            "analysis_timestamp": datetime.now().isoformat()
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"❌ Error updating job skills: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/debug/job/{job_id}")
+async def debug_job_data(job_id: str):
+    """
+    Debug endpoint to check job data in MongoDB
+    """
+    if db is None:
+        raise HTTPException(status_code=500, detail="MongoDB not connected")
+    
+    try:
+        from bson import ObjectId
+        jobs_collection = db.jobs
+        job = jobs_collection.find_one({"_id": ObjectId(job_id)})
+        
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        
+        # Convert ObjectId to string for JSON serialization
+        job["_id"] = str(job["_id"])
+        if "recruiter" in job:
+            job["recruiter"] = str(job["recruiter"])
+        
+        return {
+            "message": "Job data from MongoDB",
+            "job": job
+        }
+        
+    except Exception as e:
+        logger.error(f"❌ Error getting job data: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 if __name__ == "__main__":
     import uvicorn
     save_ontologies()
     logger.info("🚀 Starting Optimized Unified Matching API (2 LLM calls only)")
-    uvicorn.run(app, host="0.0.0.0", port=8003)
+    uvicorn.run(app, host="0.0.0.0", port=8001)

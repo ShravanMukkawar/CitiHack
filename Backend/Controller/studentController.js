@@ -7,9 +7,10 @@ const { analyzeResume } = require('../utils/resumeAnalysis');
 
 
 
-// Dropbox config (optional)
-const DROPBOX_TOKEN = process.env.DROPBOX_ACCESS_TOKEN || null;
+// Dropbox config (optional) - COMMENTED OUT FOR TESTING
+// const DROPBOX_TOKEN = process.env.DROPBOX_ACCESS_TOKEN || null;
 
+/* COMMENTED OUT FOR TESTING - DROPBOX UPLOAD FUNCTION
 async function uploadToDropbox(localPath, dropboxPath) {
   return new Promise((resolve, reject) => {
     try {
@@ -70,6 +71,7 @@ async function uploadToDropbox(localPath, dropboxPath) {
     }
   });
 }
+*/ // END COMMENTED OUT DROPBOX FUNCTION
 
 // Multer config for resume upload
 const storage = multer.diskStorage({
@@ -188,19 +190,22 @@ exports.uploadAndAnalyzeResume = async (req, res) => {
     const localPath = req.file.path;
     const filename = req.file.filename;
 
-    // Step 1: Upload to Dropbox
-    if (DROPBOX_TOKEN) {
-      const dropboxPath = `/resumes/${filename}`;
-      try {
-        const link = await uploadToDropbox(localPath, dropboxPath);
-        resumePath = link;
-      } catch (e) {
-        console.warn('Dropbox upload failed, falling back to local path:', e.message);
-        resumePath = localPath;
-      }
-    } else {
-      resumePath = localPath;
-    }
+    // Step 1: Upload to Dropbox (COMMENTED OUT FOR TESTING - USE LOCAL UPLOAD)
+    // if (DROPBOX_TOKEN) {
+    //   const dropboxPath = `/resumes/${filename}`;
+    //   try {
+    //     const link = await uploadToDropbox(localPath, dropboxPath);
+    //     resumePath = link;
+    //   } catch (e) {
+    //     console.warn('Dropbox upload failed, falling back to local path:', e.message);
+    //     resumePath = localPath;
+    //   }
+    // } else {
+    //   resumePath = localPath;
+    // }
+    
+    // FOR TESTING: Use local path only
+    resumePath = localPath;
 
     const { firebaseUid, githubId, linkedInId } = req.body;
     if (!firebaseUid) {
@@ -252,10 +257,12 @@ exports.uploadAndAnalyzeResume = async (req, res) => {
       await student.save();
       console.log('Resume analysis and profile update completed successfully');
 
-      // Clean up local file if using Dropbox
-      if (resumePath !== localPath) {
-        try { fs.unlinkSync(localPath); } catch (e) { }
-      }
+      // Clean up local file if using Dropbox (COMMENTED OUT FOR TESTING)
+      // if (resumePath !== localPath) {
+      //   try { fs.unlinkSync(localPath); } catch (e) { }
+      // }
+      
+      // FOR TESTING: Keep local file, no cleanup needed
 
       return res.json({
         message: 'Resume uploaded, analyzed, and profile updated successfully',
@@ -288,19 +295,22 @@ exports.uploadResumeHandler = async (req, res) => {
     const localPath = req.file.path;
     const filename = req.file.filename;
 
-    // Step 1: Upload to Dropbox if configured
-    if (DROPBOX_TOKEN) {
-      const dropboxPath = `/resumes/${filename}`;
-      try {
-        const link = await uploadToDropbox(localPath, dropboxPath);
-        resumePath = link;
-      } catch (e) {
-        console.warn('Dropbox upload failed, falling back to local path:', e.message);
-        resumePath = localPath;
-      }
-    } else {
-      resumePath = localPath;
-    }
+    // Step 1: Upload to Dropbox if configured (COMMENTED OUT FOR TESTING)
+    // if (DROPBOX_TOKEN) {
+    //   const dropboxPath = `/resumes/${filename}`;
+    //   try {
+    //     const link = await uploadToDropbox(localPath, dropboxPath);
+    //     resumePath = link;
+    //   } catch (e) {
+    //     console.warn('Dropbox upload failed, falling back to local path:', e.message);
+    //     resumePath = localPath;
+    //   }
+    // } else {
+    //   resumePath = localPath;
+    // }
+    
+    // FOR TESTING: Use local path only
+    resumePath = localPath;
 
     // Step 2: Process with FastAPI and update student profile
     const { firebaseUid, githubId, linkedInId } = req.body;
@@ -346,10 +356,12 @@ exports.uploadResumeHandler = async (req, res) => {
           await student.save();
           console.log('Resume analysis and profile update completed successfully');
 
-          // Clean up local file if using Dropbox
-          if (resumePath !== localPath) {
-            try { fs.unlinkSync(localPath); } catch (e) { }
-          }
+          // Clean up local file if using Dropbox (COMMENTED OUT FOR TESTING)
+          // if (resumePath !== localPath) {
+          //   try { fs.unlinkSync(localPath); } catch (e) { }
+          // }
+          
+          // FOR TESTING: Keep local file, no cleanup needed
           
           return res.json({ 
             message: 'Resume uploaded, analyzed, and profile updated successfully',

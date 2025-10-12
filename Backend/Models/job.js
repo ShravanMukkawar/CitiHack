@@ -28,6 +28,59 @@ const jobSchema = new mongoose.Schema({
   approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'TPO' },
   // Optional URL to a job description PDF stored externally (Dropbox or local)
   jobDescriptionFile: { type: String },
+  // Job description analysis results from server.py
+  jobAnalysis: {
+    fileHash: { type: String },
+    skills: {
+      totalSkillsFound: { type: Number },
+      skillsByCategory: {
+        type: Map,
+        of: [{
+          name: { type: String },
+          category: { type: String },
+          confidence: { type: Number },
+          context: { type: String },
+          level: { type: String },
+          aliases: [String],
+          related_skills: [String]
+        }]
+      },
+      allSkills: [String],
+      skillDensity: { type: Number },
+      extractedAt: { type: Date }
+    },
+    interests: {
+      technicalInterests: [{
+        name: { type: String },
+        category: { type: String },
+        confidence: { type: Number },
+        evidence: [String],
+        depthLevel: { type: String }
+      }],
+      domainInterests: [{
+        name: { type: String },
+        industry: { type: String },
+        confidence: { type: Number },
+        evidence: [String],
+        projectCount: { type: Number }
+      }],
+      projectAnalysis: [{
+        name: { type: String },
+        description: { type: String },
+        technologies: [String],
+        domain: { type: String },
+        complexityScore: { type: Number },
+        innovationScore: { type: Number },
+        isPersonalProject: { type: Boolean },
+        githubUrl: { type: String }
+      }]
+    },
+    analyzedAt: { type: Date }
+  },
+  matches: {
+    skillMatches: [{ type: mongoose.Schema.Types.ObjectId, ref: 'SkillMatch' }],
+    interestMatches: [{ type: mongoose.Schema.Types.ObjectId, ref: 'InterestMatch' }]
+  },
   createdAt: { type: Date, default: Date.now }
 });
 

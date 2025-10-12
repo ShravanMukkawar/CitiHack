@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Briefcase, MapPin, Clock, DollarSign, Users, Calendar, Building, Send, Eye, CheckCircle } from 'lucide-react';
+import { Briefcase, MapPin, Clock, DollarSign, Users, Calendar, Building, Send, Eye, CheckCircle, Target, RefreshCw, Star, X, Check, Bookmark, BookmarkCheck } from 'lucide-react';
 import Badge from '../shared/Badge';
 import Toast from '../shared/Toast';
 
@@ -11,6 +11,13 @@ const ApprovedJobsList = ({ student }) => {
   const [showApplicationModal, setShowApplicationModal] = useState(false);
   const [toast, setToast] = useState(null);
   const [applicationLoading, setApplicationLoading] = useState(false);
+  
+  // Matching functionality state
+  const [matchingScores, setMatchingScores] = useState(new Map());
+  const [showMatchModal, setShowMatchModal] = useState(false);
+  const [selectedMatchData, setSelectedMatchData] = useState(null);
+  const [calculatingMatch, setCalculatingMatch] = useState(new Set());
+  const [bookmarkedJobs, setBookmarkedJobs] = useState(new Set());
 
   useEffect(() => {
     fetchApprovedJobs();
@@ -71,6 +78,103 @@ const ApprovedJobsList = ({ student }) => {
   const getApplicationStatus = (jobId) => {
     const application = applications.find(app => app.job === jobId || app.job._id === jobId);
     return application?.status || null;
+  };
+
+  // Matching functionality
+  const calculateMatchScore = async (jobId) => {
+    if (!student?._id) {
+      setToast({ message: "Student ID not found", type: "error" });
+      return;
+    }
+
+    setCalculatingMatch(prev => new Set(prev).add(jobId));
+    
+    try {
+      const response = await fetch(`http://localhost:8000/api/matching/calculate/${student._id}/${jobId}`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        console.error('API Error:', errorData);
+        setToast({ 
+          message: errorData.details || errorData.error || "Failed to calculate match score", 
+          type: "error" 
+        });
+        return;
+      }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setMatchingScores(prev => new Map(prev).set(jobId, data.data));
+        setSelectedMatchData(data.data);
+        setShowMatchModal(true);
+        setToast({ message: "Match score calculated!", type: "success" });
+      } else {
+        console.error('Match calculation failed:', data);
+        setToast({ message: data.error || "Failed to calculate match score", type: "error" });
+      }
+    } catch (error) {
+      console.error('Error calculating match score:', error);
+      setToast({ message: "Error calculating match score", type: "error" });
+    } finally {
+      setCalculatingMatch(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(jobId);
+        return newSet;
+      });
+    }
+  };
+
+  const toggleBookmark = async (jobId) => {
+    if (!student?._id) {
+      setToast({ message: "Student ID not found", type: "error" });
+      return;
+    }
+
+    try {
+      const response = await fetch(`http://localhost:8000/api/matching/student/${student._id}/job/${jobId}/bookmark`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        const newBookmarkedJobs = new Set(bookmarkedJobs);
+        if (data.data.isBookmarked) {
+          newBookmarkedJobs.add(jobId);
+        } else {
+          newBookmarkedJobs.delete(jobId);
+        }
+        setBookmarkedJobs(newBookmarkedJobs);
+        setToast({ message: data.data.message, type: "success" });
+      } else {
+        setToast({ message: "Error updating bookmark", type: "error" });
+      }
+    } catch (error) {
+      console.error('Error toggling bookmark:', error);
+      setToast({ message: "Failed to update bookmark", type: "error" });
+    }
+  };
+
+  const getScoreColor = (score) => {
+    if (score >= 80) return 'text-green-600 bg-green-50 border-green-200';
+    if (score >= 60) return 'text-blue-600 bg-blue-50 border-blue-200';
+    if (score >= 40) return 'text-yellow-600 bg-yellow-50 border-yellow-200';
+    return 'text-red-600 bg-red-50 border-red-200';
+  };
+
+  const getScoreBadgeColor = (score) => {
+    if (score >= 80) return 'bg-green-500';
+    if (score >= 60) return 'bg-blue-500';
+    if (score >= 40) return 'bg-yellow-500';
+    return 'bg-red-500';
   };
 
   const handleApplyToJob = async (job) => {
@@ -194,6 +298,52 @@ const ApprovedJobsList = ({ student }) => {
             <Eye size={16} />
             View Details
           </button>
+
+          {/* Match Score Button */}
+          {student?.verified && (
+            <div className="flex items-center gap-2">
+              {matchingScores.has(job._id) ? (
+                <div className={`flex items-center gap-2 px-3 py-2 rounded-lg border ${getScoreColor(matchingScores.get(job._id).scores.total)}`}>
+                  <div className={`w-2 h-2 rounded-full ${getScoreBadgeColor(matchingScores.get(job._id).scores.total)}`}></div>
+                  <span className="text-sm font-medium">{Math.round(matchingScores.get(job._id).scores.total)}%</span>
+                  <button
+                    onClick={() => {
+                      setSelectedMatchData(matchingScores.get(job._id));
+                      setShowMatchModal(true);
+                    }}
+                    className="text-xs underline hover:no-underline"
+                  >
+                    Details
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => calculateMatchScore(job._id)}
+                  disabled={calculatingMatch.has(job._id)}
+                  className="flex items-center gap-2 px-3 py-2 bg-purple-50 text-purple-600 hover:bg-purple-100 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  {calculatingMatch.has(job._id) ? (
+                    <RefreshCw className="animate-spin" size={14} />
+                  ) : (
+                    <Target size={14} />
+                  )}
+                  <span className="text-sm">Match Score</span>
+                </button>
+              )}
+
+              {/* Bookmark Button */}
+              <button
+                onClick={() => toggleBookmark(job._id)}
+                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              >
+                {bookmarkedJobs.has(job._id) ? (
+                  <BookmarkCheck className="text-blue-600" size={16} />
+                ) : (
+                  <Bookmark className="text-gray-400" size={16} />
+                )}
+              </button>
+            </div>
+          )}
           
           {!applied ? (
             <button
@@ -316,6 +466,134 @@ const ApprovedJobsList = ({ student }) => {
     </div>
   );
 
+  const MatchScoreModal = ({ matchData, onClose }) => (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="sticky top-0 bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-gray-900">Job Match Analysis</h3>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+          >
+            <X size={20} />
+          </button>
+        </div>
+        
+        <div className="p-6">
+          {/* Job Info */}
+          <div className="mb-6">
+            <h4 className="font-semibold text-lg mb-2">{matchData.job.title}</h4>
+            <div className="flex items-center space-x-4 text-sm text-gray-600">
+              <span className="flex items-center"><Building size={14} className="mr-1" />{matchData.job.company}</span>
+              <span className="flex items-center"><MapPin size={14} className="mr-1" />{matchData.job.location}</span>
+            </div>
+          </div>
+
+          {/* Overall Scores */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div className={`rounded-lg border p-4 text-center ${getScoreColor(matchData.scores.total)}`}>
+              <div className="text-2xl font-bold mb-1">{Math.round(matchData.scores.total)}%</div>
+              <div className="text-sm">Total Score</div>
+            </div>
+            <div className={`rounded-lg border p-4 text-center ${getScoreColor(matchData.scores.skills)}`}>
+              <div className="text-2xl font-bold mb-1">{Math.round(matchData.scores.skills)}%</div>
+              <div className="text-sm">Skills</div>
+            </div>
+            <div className={`rounded-lg border p-4 text-center ${getScoreColor(matchData.scores.interests)}`}>
+              <div className="text-2xl font-bold mb-1">{Math.round(matchData.scores.interests)}%</div>
+              <div className="text-sm">Interests</div>
+            </div>
+            <div className={`rounded-lg border p-4 text-center ${getScoreColor(matchData.scores.embeddings)}`}>
+              <div className="text-2xl font-bold mb-1">{Math.round(matchData.scores.embeddings)}%</div>
+              <div className="text-sm">Embeddings</div>
+            </div>
+          </div>
+
+          {/* Skills Breakdown */}
+          {matchData.details.skills && matchData.details.skills.length > 0 && (
+            <div className="mb-6">
+              <h5 className="font-semibold text-gray-900 mb-3">Skills Analysis</h5>
+              <div className="space-y-2">
+                {matchData.details.skills.map((skill, index) => (
+                  <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      {skill.matched ? (
+                        <Check className="text-green-600" size={16} />
+                      ) : (
+                        <X className="text-red-600" size={16} />
+                      )}
+                      <span className="text-sm font-medium">{skill.skill}</span>
+                      {skill.matched && skill.matchedWith && (
+                        <span className="text-xs text-gray-600">→ {skill.matchedWith}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {skill.similarity && (
+                        <span className="text-xs text-gray-500">{Math.round(skill.similarity * 100)}% sim</span>
+                      )}
+                      <span className="text-sm font-medium">{Math.round(skill.score || 0)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Interests Breakdown */}
+          {matchData.details.interests && matchData.details.interests.length > 0 && (
+            <div className="mb-6">
+              <h5 className="font-semibold text-gray-900 mb-3">Interests Analysis</h5>
+              <div className="space-y-2">
+                {matchData.details.interests.map((interest, index) => (
+                  <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div className="flex items-center space-x-2">
+                      {interest.matched ? (
+                        <Check className="text-green-600" size={16} />
+                      ) : (
+                        <X className="text-red-600" size={16} />
+                      )}
+                      <span className="text-sm font-medium">{interest.interest}</span>
+                      {interest.matched && interest.matchedWith && (
+                        <span className="text-xs text-gray-600">→ {interest.matchedWith}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {interest.similarity && (
+                        <span className="text-xs text-gray-500">{Math.round(interest.similarity * 100)}% sim</span>
+                      )}
+                      <span className="text-sm font-medium">{Math.round(interest.score || 0)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Summary */}
+          {matchData.details.summary && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+              <h5 className="font-semibold text-blue-900 mb-2">Match Summary</h5>
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-blue-700">Skills Matched:</span>
+                  <span className="font-medium ml-1">
+                    {matchData.details.summary.skillsMatched || 0}/{matchData.details.summary.totalSkillsRequired || 0}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-blue-700">Interests Matched:</span>
+                  <span className="font-medium ml-1">
+                    {matchData.details.summary.interestsMatched || 0}/{matchData.details.summary.totalInterestsRequired || 0}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
   if (loading) {
     return (
       <div className="flex justify-center items-center py-8">
@@ -411,6 +689,16 @@ const ApprovedJobsList = ({ student }) => {
           onClose={() => {
             setShowApplicationModal(false);
             setSelectedJob(null);
+          }}
+        />
+      )}
+
+      {showMatchModal && selectedMatchData && (
+        <MatchScoreModal
+          matchData={selectedMatchData}
+          onClose={() => {
+            setShowMatchModal(false);
+            setSelectedMatchData(null);
           }}
         />
       )}

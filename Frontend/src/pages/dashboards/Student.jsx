@@ -10,6 +10,7 @@ import ApprovedJobsList from '../../components/Jobs/ApprovedJobsList';
 import StudentApplicationsList from '../../components/Applications/StudentApplicationsList';
 import Badge from '../../components/shared/Badge';
 import Toast from '../../components/shared/Toast';
+import JobMatchingComponent from '../../components/JobMatching/JobMatchingComponent';
 
 // Badge and Toast components are now imported from shared components
 
@@ -126,6 +127,7 @@ const StudentProfileDisclaimer = ({ student, onClose, onReVerificationRequest })
 const Sidebar = ({ collapsed, setCollapsed, currentRoute, setCurrentRoute, onLogout }) => {
   const menuItems = [
     { id: 'dashboard', label: 'Dashboard Overview', icon: LayoutDashboard, route: '/dashboard' },
+    { id: 'matching', label: 'Job Matching', icon: Target, route: '/matching' },
     { id: 'jobs', label: 'Job Search', icon: Briefcase, route: '/jobs' },
     { id: 'applications', label: 'My Applications', icon: FileText, route: '/applications' },
     { id: 'profile', label: 'My Profile', icon: User, route: '/profile' },
@@ -721,6 +723,8 @@ const Student = () => {
     switch (currentRoute) {
       case '/dashboard':
         return <DashboardOverview applications={applications} />;
+      case '/matching':
+        return studentData ? <JobMatchingComponent studentId={studentData._id} /> : <div>Loading...</div>;
       case '/jobs':
         return <JobSearch student={studentData} />;
       case '/applications':

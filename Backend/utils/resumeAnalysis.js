@@ -2,7 +2,7 @@ const axios = require('axios');
 const fs = require('fs');
 const FormData = require('form-data');
 
-const FASTAPI_URL = 'http://127.0.0.1:8000'; // Update this as needed
+const FASTAPI_URL = process.env.PYTHON_PORT ? `http://127.0.0.1:${process.env.PYTHON_PORT}` : 'http://127.0.0.1:8001';
 
 async function analyzeResume(filePath, githubUsername = null) {
   try {

@@ -316,6 +316,7 @@ const JobManagement = ({ recruiterData }) => {
   const [showJobForm, setShowJobForm] = useState(false);
   const [editingJob, setEditingJob] = useState(null); // Job being edited
   const [isEditMode, setIsEditMode] = useState(false); // Whether form is in edit mode
+  const [selectedJob, setSelectedJob] = useState(null); // Job for details view
   const [toast, setToast] = useState(null);
   const { user } = useAuth();
 
@@ -357,6 +358,8 @@ const JobManagement = ({ recruiterData }) => {
   const [jobSkills, setJobSkills] = useState(''); // comma separated
   const [submitting, setSubmitting] = useState(false);
   const [jobFile, setJobFile] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisResults, setAnalysisResults] = useState(null);
 
   // Common branch options
   const branchOptions = [
@@ -429,6 +432,8 @@ const JobManagement = ({ recruiterData }) => {
     setJobFile(null);
     setEditingJob(null);
     setIsEditMode(false);
+    setAnalyzing(false);
+    setAnalysisResults(null);
   };
 
   const handleDeleteJob = async (job) => {
@@ -574,17 +579,102 @@ const JobManagement = ({ recruiterData }) => {
               </div>
 
               <div>
-                <label className="block text-sm text-gray-600">Job Description PDF (optional)</label>
-                <input type="file" accept="application/pdf" onChange={e => setJobFile(e.target.files[0])} className="w-full mt-1" />
+                <label className="block text-sm text-gray-600">Job Description PDF (optional) - Auto skill extraction</label>
+                <input 
+                  type="file" 
+                  accept="application/pdf" 
+                  onChange={(e) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      if (file.type !== 'application/pdf') {
+                        setToast({ message: 'Only PDF files are allowed', type: 'error' });
+                        e.target.value = '';
+                        return;
+                      }
+                      if (file.size > 10 * 1024 * 1024) {
+                        setToast({ message: 'File size must be less than 10MB', type: 'error' });
+                        e.target.value = '';
+                        return;
+                      }
+                    }
+                    setJobFile(file);
+                  }} 
+                  className="w-full mt-1" 
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Upload a PDF job description for automatic skill and interest extraction
+                </p>
+                {analyzing && (
+                  <div className="mt-2 p-2 bg-blue-50 border border-blue-200 rounded text-blue-700 text-sm">
+                    🔍 Analyzing job description for skills and interests...
+                  </div>
+                )}
               </div>
 
+              {/* Analysis Results Display */}
+              {analysisResults && (
+                <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded">
+                  <h4 className="text-sm font-medium text-green-800 mb-2">✅ Analysis Results</h4>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="font-medium text-green-700">Skills Found: {analysisResults.skills?.totalSkillsFound || 0}</p>
+                      <p className="text-green-600">Top Skills: {analysisResults.skills?.allSkills?.slice(0, 3).join(', ') || 'None'}</p>
+                    </div>
+                    <div>
+                      <p className="font-medium text-green-700">Interests Found: {analysisResults.interests?.technicalInterests?.length || 0}</p>
+                      <p className="text-green-600">Top Interests: {analysisResults.interests?.technicalInterests?.slice(0, 3).map(i => i.name).join(', ') || 'None'}</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="flex gap-3 pt-4">
+                {/* Preview Analysis Button */}
+                {(jobFile || (jobTitle && jobDescription)) && !analysisResults && (
+                  <button
+                    onClick={async () => {
+                      if (!jobTitle) { setToast({ message: 'Job title is required for analysis', type: 'error' }); return; }
+                      setAnalyzing(true);
+                      try {
+                        const formData = new FormData();
+                        if (jobFile) {
+                          formData.append('job_file', jobFile);
+                        } else {
+                          formData.append('job_title', jobTitle);
+                          formData.append('job_description', jobDescription);
+                        }
+
+                        const res = await fetch('http://localhost:8001/analyze-job-description', {
+                          method: 'POST',
+                          body: formData
+                        });
+
+                        if (!res.ok) throw new Error('Analysis failed');
+                        const analysisData = await res.json();
+                        setAnalysisResults(analysisData);
+                        setToast({ message: 'Job analysis completed successfully!', type: 'success' });
+                      } catch (err) {
+                        setToast({ message: 'Analysis failed: ' + err.message, type: 'error' });
+                      } finally {
+                        setAnalyzing(false);
+                      }
+                    }}
+                    className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded"
+                    disabled={analyzing}
+                  >
+                    {analyzing ? '🔍 Analyzing...' : '🔍 Preview Analysis'}
+                  </button>
+                )}
+
                 <button
                   onClick={async () => {
                     // Submit job (create or update)
                     if (!jobTitle) { setToast({ message: 'Title is required', type: 'error' }); return; }
                     if (jobEligibleBranches.length === 0) { setToast({ message: 'Please select at least one eligible branch', type: 'error' }); return; }
                     setSubmitting(true);
+                    if (jobFile || jobDescription) {
+                      setAnalyzing(true);
+                    }
                     try {
                       // find recruiter by firebase uid
                       const rRes = await fetch('http://localhost:8000/api/recruiters');
@@ -621,15 +711,33 @@ const JobManagement = ({ recruiterData }) => {
                         await fetchRecruiterJobs();
                         setToast({ message: 'Job updated successfully and pending re-approval', type: 'success' });
                       } else {
-                        // Create new job
-                        res = await fetch('http://localhost:8000/api/jobs', {
+                        // Create new job with integrated analysis
+                        res = await fetch('http://localhost:8000/api/jobs/create-with-analysis', {
                           method: 'POST',
                           body: formData
                         });
-                        if (!res.ok) throw new Error('Failed to create job');
+                        if (!res.ok) {
+                          const errorData = await res.json();
+                          throw new Error(errorData.error || 'Failed to create job');
+                        }
+                        
+                        const responseData = await res.json();
+                        console.log('Job creation response:', responseData);
+                        
+                        // Store analysis results for display
+                        if (responseData.analysisCompleted && responseData.analysis) {
+                          setAnalysisResults(responseData.analysis);
+                        }
+                        
                         // Refresh all jobs from server to get the new job
                         await fetchRecruiterJobs();
-                        setToast({ message: 'Job posted and pending university approval', type: 'success' });
+                        
+                        // Enhanced success message based on analysis results
+                        let message = 'Job posted and pending university approval';
+                        if (responseData.analysisCompleted) {
+                          message += `\n✅ Skill analysis completed: ${responseData.extractedSkills || 0} skills and ${responseData.extractedInterests || 0} interests extracted`;
+                        }
+                        setToast({ message, type: 'success' });
                       }
                       
                       setShowJobForm(false);
@@ -639,12 +747,17 @@ const JobManagement = ({ recruiterData }) => {
                       setToast({ message: `Error ${isEditMode ? 'updating' : 'posting'} job`, type: 'error' });
                     } finally {
                       setSubmitting(false);
+                      setAnalyzing(false);
                     }
                   }}
                   className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
                   disabled={submitting}
                 >
-                  {submitting ? (isEditMode ? 'Updating...' : 'Posting...') : (isEditMode ? 'Update Job & Request Re-approval' : 'Post Job & Request Approval')}
+                  {submitting ? (
+                    analyzing ? 'Analyzing & Posting...' : (isEditMode ? 'Updating...' : 'Posting...')
+                  ) : (
+                    isEditMode ? 'Update Job & Request Re-approval' : 'Post Job & Request Approval'
+                  )}
                 </button>
                 <button onClick={() => {
                   setShowJobForm(false);
@@ -774,7 +887,10 @@ const JobManagement = ({ recruiterData }) => {
               <div className="text-sm text-gray-500">
                 Posted: {new Date(job.postedDate).toLocaleDateString()}
               </div>
-              <button className="text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors">
+              <button 
+                onClick={() => setSelectedJob(job)}
+                className="text-blue-600 hover:text-blue-800 flex items-center gap-2 font-medium transition-colors"
+              >
                 <Eye size={16} />
                 View Details
               </button>
@@ -788,6 +904,218 @@ const JobManagement = ({ recruiterData }) => {
           </div>
         )}
       </div>
+
+      {/* Job Details Modal */}
+      {selectedJob && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="sticky top-0 bg-white border-b px-6 py-4 flex justify-between items-center rounded-t-xl">
+              <h3 className="text-xl font-bold text-gray-900">Job Details</h3>
+              <button 
+                onClick={() => setSelectedJob(null)} 
+                className="text-gray-500 hover:text-gray-700"
+              >
+                <XCircle size={24} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Job Header */}
+              <div>
+                <h2 className="text-2xl font-bold text-gray-900 mb-2">{selectedJob.title}</h2>
+                <div className="flex items-center gap-4 text-gray-600">
+                  <span className="flex items-center gap-2">
+                    <Building size={16} />
+                    {recruiterData?.company}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <MapPin size={16} />
+                    {selectedJob.location || 'Not specified'}
+                  </span>
+                  <Badge variant={selectedJob.pendingApproval ? 'pending' : (selectedJob.verified ? 'approved' : (selectedJob.rejectedAt ? 'rejected' : 'default'))}>
+                    {selectedJob.pendingApproval ? 'Pending' : (selectedJob.verified ? 'Approved' : (selectedJob.rejectedAt ? 'Rejected' : 'Unknown'))}
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Job Description */}
+              <div>
+                <h3 className="font-semibold text-gray-900 mb-2">Job Description</h3>
+                <p className="text-gray-600 whitespace-pre-line">{selectedJob.description}</p>
+              </div>
+
+              {/* Job Details Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Employment Details</h3>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Employment Type:</span>
+                      <span className="font-medium">{selectedJob.employmentType || 'Not specified'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Salary Range:</span>
+                      <span className="font-medium">{selectedJob.salaryRange || 'Not specified'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Posted Date:</span>
+                      <span className="font-medium">{new Date(selectedJob.createdAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Eligibility</h3>
+                  <div className="space-y-2 text-sm">
+                    {selectedJob.eligibleBranches && selectedJob.eligibleBranches.length > 0 && (
+                      <div>
+                        <span className="text-gray-500">Eligible Branches:</span>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {selectedJob.eligibleBranches.map((branch, index) => (
+                            <Badge key={index} variant="outline" className="text-xs">
+                              {branch}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {selectedJob.targetUniversity && (
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Target University:</span>
+                        <span className="font-medium">{selectedJob.targetUniversity}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Required Skills */}
+              {selectedJob.skillsRequired && selectedJob.skillsRequired.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-3">Required Skills ({selectedJob.skillsRequired.length})</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedJob.skillsRequired.map((skill, index) => (
+                      <Badge key={index} variant="default" className="bg-blue-100 text-blue-800">
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Required Interests */}
+              {selectedJob.interestsRequired && selectedJob.interestsRequired.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-3">Required Interests ({selectedJob.interestsRequired.length})</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedJob.interestsRequired.map((interest, index) => (
+                      <Badge key={index} variant="default" className="bg-green-100 text-green-800">
+                        {interest}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Job Analysis Results */}
+              {selectedJob.jobAnalysis && (
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-3">AI Analysis Results</h3>
+                  <div className="bg-gray-50 rounded-lg p-4 space-y-4">
+                    {selectedJob.jobAnalysis.skills && (
+                      <div>
+                        <h4 className="text-sm font-medium text-gray-700 mb-2">
+                          Skills Analysis ({selectedJob.jobAnalysis.skills.totalSkillsFound || 0} skills found)
+                        </h4>
+                        {selectedJob.jobAnalysis.skills.skillsByCategory && Object.keys(selectedJob.jobAnalysis.skills.skillsByCategory).length > 0 && (
+                          <div className="space-y-2">
+                            {Object.entries(selectedJob.jobAnalysis.skills.skillsByCategory).map(([category, skills]) => (
+                              <div key={category} className="text-xs">
+                                <span className="font-medium text-gray-600 capitalize">{category}:</span>
+                                <div className="flex flex-wrap gap-1 mt-1">
+                                  {skills.map((skillObj, idx) => (
+                                    <Badge key={idx} variant="outline" className="text-xs">
+                                      {typeof skillObj === 'string' ? skillObj : skillObj.name}
+                                    </Badge>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    
+                    {selectedJob.jobAnalysis.interests && (
+                      <div>
+                        <h4 className="text-sm font-medium text-gray-700 mb-2">Interest Analysis</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                          {selectedJob.jobAnalysis.interests.technicalInterests && selectedJob.jobAnalysis.interests.technicalInterests.length > 0 && (
+                            <div>
+                              <span className="font-medium text-gray-600">Technical Interests:</span>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {selectedJob.jobAnalysis.interests.technicalInterests.map((interest, idx) => (
+                                  <Badge key={idx} variant="outline" className="text-xs bg-purple-50 text-purple-700">
+                                    {interest.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          
+                          {selectedJob.jobAnalysis.interests.domainInterests && selectedJob.jobAnalysis.interests.domainInterests.length > 0 && (
+                            <div>
+                              <span className="font-medium text-gray-600">Domain Interests:</span>
+                              <div className="flex flex-wrap gap-1 mt-1">
+                                {selectedJob.jobAnalysis.interests.domainInterests.map((interest, idx) => (
+                                  <Badge key={idx} variant="outline" className="text-xs bg-orange-50 text-orange-700">
+                                    {interest.name}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Job Description File */}
+              {selectedJob.jobDescriptionFile && (
+                <div>
+                  <h3 className="font-semibold text-gray-900 mb-2">Attachments</h3>
+                  <a 
+                    href={selectedJob.jobDescriptionFile} 
+                    target="_blank" 
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
+                  >
+                    <FileText size={16} />
+                    Download Job Description (PDF)
+                  </a>
+                </div>
+              )}
+
+              {/* Rejection Reason */}
+              {selectedJob.rejectionReason && (
+                <div>
+                  <h3 className="font-semibold text-red-900 mb-2">Rejection Reason</h3>
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                    <p className="text-red-700 text-sm">{selectedJob.rejectionReason}</p>
+                    {selectedJob.rejectedAt && (
+                      <p className="text-red-600 text-xs mt-1">
+                        Rejected on: {new Date(selectedJob.rejectedAt).toLocaleDateString()}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Toast */}
       {toast && <Toast {...toast} onClose={() => setToast(null)} />}

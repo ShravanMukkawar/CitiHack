@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: '../.env' });
 const express = require('express');
 const mongoose = require('mongoose');
 const morgan = require('morgan');
@@ -34,6 +34,8 @@ app.use('/api/tpos', require('./Routes/tpo'));
 app.use('/api/jobs', require('./Routes/job'));
 // Application routes
 app.use('/api/applications', require('./Routes/application'));
+// Matching routes
+app.use('/api/matching', require('./Routes/matching'));
 // Basic route
 app.get('/', (req, res) => {
   res.send('Smart Recruiting Platform API');

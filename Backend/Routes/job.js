@@ -2,8 +2,11 @@ const express = require('express');
 const router = express.Router();
 const jobController = require('../Controller/jobController');
 
-// Create job (recruiter)
+// Create job (recruiter) - original version
 router.post('/', jobController.createJob);
+
+// Create job with integrated analysis (enhanced version)
+router.post('/create-with-analysis', jobController.createJobWithAnalysis);
 
 // List pending jobs for a TPO (by tpo id or firebaseUid)
 router.get('/pending/:id', jobController.listPendingJobsForTPO);
@@ -31,5 +34,18 @@ router.post('/:id/reject', jobController.rejectJob);
 
 // Delete job (recruiter)
 router.delete('/:id', jobController.deleteJob);
+
+// NEW: Job description analysis endpoints
+// Upload and analyze job description file
+router.post('/analyze-file', jobController.uploadJobFile, jobController.uploadAndAnalyzeJobDescription);
+
+// Analyze job description from text (no file upload)
+router.post('/analyze-text', jobController.analyzeJobDescriptionText);
+
+// Update existing job skills with new analysis
+router.post('/update-skills', jobController.uploadJobFile, jobController.updateJobSkills);
+
+// Sync job analysis to MongoDB
+router.post('/sync-analysis/:jobId', jobController.syncJobAnalysis);
 
 module.exports = router;
