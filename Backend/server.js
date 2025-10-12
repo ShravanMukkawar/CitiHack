@@ -7,7 +7,7 @@ const path = require('path');
 
 const app = express();
 const cors = require('cors');
-const PORT = process.env.PORT || 8000;
+const PORT = process.env.PORT || 8080;
 
 // Middleware
 app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
