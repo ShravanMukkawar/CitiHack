@@ -20,7 +20,7 @@ app.use(morgan('dev'));
 // const jobFilesDir = path.join('/tmp', 'uploads', 'jobfiles');
 // fs.mkdirSync(jobFilesDir, { recursive: true });
 app.get('/', (req, res) => res.send('Server is running!'));
-app.use('/uploads/jobfiles', express.static(jobFilesDir));
+// app.use('/uploads/jobfiles', express.static(jobFilesDir));
 
 // Routes
 app.use('/api/students', require('./Routes/student'));
