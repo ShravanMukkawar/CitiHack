@@ -13,12 +13,13 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          {/* Public routes */}
-          <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
 
-          {/* Protected routes */}
+          <Route element={<ProtectedRoute />}>
+            <Route path="/" element={<Landing />} />
+          </Route>
+
           <Route element={<ProtectedRoute allowRoles={["student"]} />}>
             <Route path="/student" element={<Student />} />
           </Route>

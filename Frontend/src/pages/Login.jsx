@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
-import { auth, db } from '../firebase'
+import { auth } from '../firebase'
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
-import { doc, getDoc } from 'firebase/firestore'
 import { Link, useNavigate } from 'react-router-dom'
 import Navigation from '../components/Navigation'
 
@@ -24,26 +23,10 @@ export default function Login() {
     try {
       const provider = new GoogleAuthProvider()
       const result = await signInWithPopup(auth, provider)
+      // Ensure role is set to student if missing
       const { user } = result
-      
-      // Get user role from Firestore
-      const userDoc = await getDoc(doc(db, 'users', user.uid))
-      const userRole = userDoc.exists() ? userDoc.data()?.role : 'student'
-      
-      // Navigate based on role
-      switch (userRole) {
-        case 'student':
-          navigate('/student')
-          break
-        case 'company':
-          navigate('/company')
-          break
-        case 'university':
-          navigate('/university')
-          break
-        default:
-          navigate('/student') // Default to student dashboard
-      }
+      // Firestore update handled in AuthProvider, so just navigate
+      navigate('/')
     } catch (err) {
       console.error('Google sign-in error:', err)
       setError(`${err?.code || 'error'}: ${err?.message || 'Failed to sign in with Google'}`)
@@ -57,26 +40,8 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      const result = await signInWithEmailAndPassword(auth, email, password)
-      
-      // Get user role from Firestore
-      const userDoc = await getDoc(doc(db, 'users', result.user.uid))
-      const userRole = userDoc.exists() ? userDoc.data()?.role : 'student'
-      
-      // Navigate based on role
-      switch (userRole) {
-        case 'student':
-          navigate('/student')
-          break
-        case 'company':
-          navigate('/company')
-          break
-        case 'university':
-          navigate('/university')
-          break
-        default:
-          navigate('/student') // Default to student dashboard
-      }
+      await signInWithEmailAndPassword(auth, email, password)
+      navigate('/')
     } catch (err) {
       setError(err.message || 'Failed to sign in')
     } finally {

@@ -52,7 +52,7 @@ export default function Navigation() {
               onClick={() => navigate('/')}
               className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent hover:scale-105 transition-transform duration-200"
             >
-              Recruitify
+              CitiHack Platform
             </button>
           </div>
           
@@ -87,7 +87,7 @@ export default function Navigation() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={() => navigate('/login')}
-                  className="text-gray-700 hover:text-blue-600 px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 border-2 border-transparent hover:border-blue-600"
+                  className="text-gray-700 hover:text-blue-600 px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200"
                 >
                   Login
                 </button>

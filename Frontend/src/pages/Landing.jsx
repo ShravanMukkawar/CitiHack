@@ -1,9 +1,10 @@
 import { useAuth } from '../context/AuthContext'
-import { Navigate, useNavigate } from 'react-router-dom'
-import Navigation from '../components/Navigation'
+import { useNavigate } from 'react-router-dom'
+import Signup from './Signup'
 
 export default function Landing() {
   const { user, role, loading } = useAuth()
+  const navigate = useNavigate()
 
   if (loading) {
     return (
@@ -13,113 +14,146 @@ export default function Landing() {
     )
   }
 
-  // If user is logged in, redirect to their role-specific page
-  if (user) {
-    switch (role) {
-      case 'student':
-        return <Navigate to="/student" replace />
-      case 'company':
-        return <Navigate to="/company" replace />
-      case 'university':
-        return <Navigate to="/university" replace />
-      default:
-        return <Navigate to="/login" replace />
-    }
-  }
-
-  // Show the landing page for non-authenticated users
-  const navigate = useNavigate()
-  return (
+  if (!user) {
+    // Show the landing page with embedded signup when not authenticated
+    return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-        <Navigation />
         <div className="container mx-auto px-4 py-16">
-          {/* Hero Section */}
-          <div className="text-center mb-16 pt-16">
-            <h1 className="text-6xl font-bold text-gray-900 mb-6 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              Welcome to Recruitify
-            </h1>
-            <p className="text-2xl text-gray-600 mb-8">Your gateway to talent, opportunities, and innovation</p>
-            <div className="flex justify-center gap-4">
-              <button
-                onClick={() => navigate('/signup')}
-                className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:from-blue-700 hover:to-purple-700 transition-all duration-200 transform hover:scale-105 shadow-lg"
-              >
-                Get Started
-              </button>
-              <button
-                onClick={() => navigate('/login')}
-                className="bg-white text-blue-600 px-8 py-3 rounded-lg text-lg font-semibold hover:bg-gray-50 transition-all duration-200 border-2 border-blue-600"
-              >
-                Sign In
-              </button>
-            </div>
+          <div className="text-center mb-12">
+            <h1 className="text-5xl font-bold text-gray-900 mb-4">Welcome to CitiHack Platform</h1>
+            <p className="text-xl text-gray-600 mb-8">Your gateway to talent, opportunities, and innovation</p>
           </div>
-
-          {/* Features Section */}
-          <div className="grid md:grid-cols-3 gap-8 mb-16">
-            <div className="bg-white rounded-xl shadow-lg p-8 transform hover:scale-105 transition-transform duration-200">
-              <div className="text-blue-600 text-4xl mb-4">👨‍🎓</div>
-              <h3 className="text-2xl font-semibold mb-4">For Students</h3>
-              <ul className="text-gray-600 space-y-2">
-                <li>• Find internships and job opportunities</li>
-                <li>• Build your professional profile</li>
-                <li>• Track your applications</li>
-                <li>• Get verified by your university</li>
-              </ul>
+          <div className="grid md:grid-cols-2 gap-10 items-center">
+            <div className="space-y-6">
+              <div className="bg-white rounded-xl shadow-lg p-8">
+                <h3 className="text-2xl font-semibold mb-4">Why CitiHack?</h3>
+                <ul className="text-gray-600 space-y-2">
+                  <li>• Connect students with top companies</li>
+                  <li>• Universities can manage verification & placements</li>
+                  <li>• Companies can post jobs and view applications</li>
+                </ul>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="bg-white rounded-xl shadow p-6 text-center">
+                  <h4 className="font-semibold">Students</h4>
+                  <p className="text-sm text-gray-500">Find internships & build your career</p>
+                </div>
+                <div className="bg-white rounded-xl shadow p-6 text-center">
+                  <h4 className="font-semibold">Companies</h4>
+                  <p className="text-sm text-gray-500">Hire quality talent</p>
+                </div>
+                <div className="bg-white rounded-xl shadow p-6 text-center">
+                  <h4 className="font-semibold">Universities</h4>
+                  <p className="text-sm text-gray-500">Verify & manage students</p>
+                </div>
+              </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow-lg p-8 transform hover:scale-105 transition-transform duration-200">
-              <div className="text-purple-600 text-4xl mb-4">🏢</div>
-              <h3 className="text-2xl font-semibold mb-4">For Companies</h3>
-              <ul className="text-gray-600 space-y-2">
-                <li>• Post job opportunities</li>
-                <li>• Find verified student talent</li>
-                <li>• Manage applications efficiently</li>
-                <li>• Connect with universities</li>
-              </ul>
-            </div>
-
-            <div className="bg-white rounded-xl shadow-lg p-8 transform hover:scale-105 transition-transform duration-200">
-              <div className="text-indigo-600 text-4xl mb-4">🎓</div>
-              <h3 className="text-2xl font-semibold mb-4">For Universities</h3>
-              <ul className="text-gray-600 space-y-2">
-                <li>• Verify student profiles</li>
-                <li>• Track placement statistics</li>
-                <li>• Manage campus recruitment</li>
-                <li>• Support student success</li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Why Choose Us Section */}
-          <div className="bg-white rounded-xl shadow-lg p-12 mb-16">
-            <h2 className="text-3xl font-bold text-center mb-12 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              Why Choose Recruitify?
-            </h2>
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-              <div className="text-center">
-                <div className="text-5xl mb-4">🔒</div>
-                <h4 className="font-semibold mb-2">Verified Profiles</h4>
-                <p className="text-gray-600">University-verified student credentials</p>
-              </div>
-              <div className="text-center">
-                <div className="text-5xl mb-4">🤝</div>
-                <h4 className="font-semibold mb-2">Direct Connections</h4>
-                <p className="text-gray-600">Connect directly with employers</p>
-              </div>
-              <div className="text-center">
-                <div className="text-5xl mb-4">📊</div>
-                <h4 className="font-semibold mb-2">Smart Matching</h4>
-                <p className="text-gray-600">AI-powered job matching</p>
-              </div>
-              <div className="text-center">
-                <div className="text-5xl mb-4">📈</div>
-                <h4 className="font-semibold mb-2">Track Progress</h4>
-                <p className="text-gray-600">Real-time application tracking</p>
-              </div>
+            <div>
+              <Signup />
             </div>
           </div>
         </div>
       </div>
     )
   }
+
+  const handleRoleNavigation = () => {
+    switch (role) {
+      case 'student':
+        navigate('/student')
+        break
+      case 'company':
+        navigate('/company')
+        break
+      case 'university':
+        navigate('/university')
+        break
+      default:
+        navigate('/login')
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      <div className="container mx-auto px-4 py-16">
+        <div className="text-center mb-12">
+          <h1 className="text-5xl font-bold text-gray-900 mb-4">
+            Welcome to CitiHack Platform
+          </h1>
+          <p className="text-xl text-gray-600 mb-8">
+            Your gateway to talent, opportunities, and innovation
+          </p>
+          <div className="bg-white rounded-lg shadow-lg p-6 max-w-md mx-auto">
+            <h2 className="text-2xl font-semibold text-gray-800 mb-2">
+              Hello, {user.email}
+            </h2>
+            <p className="text-gray-600 mb-4">
+              Role: <span className="font-semibold capitalize">{role}</span>
+            </p>
+            <button
+              onClick={handleRoleNavigation}
+              className="w-full bg-blue-600 text-white py-3 px-6 rounded-lg hover:bg-blue-700 transition-colors font-semibold"
+            >
+              Go to Dashboard
+            </button>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          <div className="bg-white rounded-xl shadow-lg p-8 text-center hover:shadow-xl transition-shadow">
+            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">For Students</h3>
+            <p className="text-gray-600 mb-4">
+              Discover internships, projects, and career opportunities
+            </p>
+            <ul className="text-sm text-gray-500 space-y-1">
+              <li>• Find internships</li>
+              <li>• Build your portfolio</li>
+              <li>• Connect with companies</li>
+            </ul>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-lg p-8 text-center hover:shadow-xl transition-shadow">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">For Companies</h3>
+            <p className="text-gray-600 mb-4">
+              Find talented students and post opportunities
+            </p>
+            <ul className="text-sm text-gray-500 space-y-1">
+              <li>• Post job openings</li>
+              <li>• Find talent</li>
+              <li>• Manage applications</li>
+            </ul>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-lg p-8 text-center hover:shadow-xl transition-shadow">
+            <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <svg className="w-8 h-8 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5z" />
+                <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+              </svg>
+            </div>
+            <h3 className="text-xl font-semibold text-gray-800 mb-2">For Universities</h3>
+            <p className="text-gray-600 mb-4">
+              Manage students and connect with industry partners
+            </p>
+            <ul className="text-sm text-gray-500 space-y-1">
+              <li>• Track student progress</li>
+              <li>• Industry partnerships</li>
+              <li>• Career services</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
